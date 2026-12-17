@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local state and secrets
+.env
+data/*.db
+data/*.db-wal
+data/*.db-shm
+!data/fixtures/
+!data/districts/
+
+# OS
+.DS_Store

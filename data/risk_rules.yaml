@@ -1,0 +1,64 @@
+# Tunable defaults for the risk engine. Thresholds are heuristic, not official criteria.
+# Loaded by app/risk/scoring.py (milestone M2).
+
+hazards:
+  - landslide
+  - hail
+  - snow_blockage
+  - blizzard
+  - flood
+  - heavy_rain
+  - thunderstorm
+  - heat
+  - fog
+  - other
+
+# CAP severity -> hazard level (0 none, 1 watch, 2 warning, 3 severe)
+severity_levels:
+  Minor: 1
+  Moderate: 2
+  Severe: 3
+  Extreme: 3
+
+# First match wins; unmatched alerts become "other".
+alert_keywords:
+  landslide: [landslide, landslip, mudslide, rockfall]
+  hail: [hail, hailstorm]
+  snow_blockage: [snow, snowfall, snowstorm]
+  blizzard: [blizzard, avalanche]
+  flood: [flood, flash flood, inundation]
+  heavy_rain: [heavy rain, heavy rainfall, torrential]
+  thunderstorm: [thunderstorm, lightning, squall]
+  heat: [heat wave, heatwave, heat]
+  fog: [fog, visibility]
+
+# Forecast-derived hazards. Rain is a 24 h accumulation in mm; snow in cm.
+forecast_thresholds:
+  heavy_rain_24h_mm: 64.5
+  very_heavy_rain_24h_mm: 115.6
+  landslide_min_elevation_m: 500
+  snow_blockage_24h_cm: 10
+  snow_blockage_min_elevation_m: 2000
+  blizzard_snow_hourly_cm: 5
+  blizzard_gust_kmh: 60
+  blizzard_min_elevation_m: 2000
+  hail_weather_codes: [96, 99]
+
+# level -> place status
+status_by_level:
+  0: open
+  1: open
+  2: caution
+  3: blocked
+
+# Default visit length in minutes; user lists may override.
+visit_minutes:
+  viewpoint: 30
+  fort: 90
+  museum: 90
+  temple: 45
+  trek_start: 180
+  attraction: 60
+  park: 60
+  waterfall: 45
+  default: 60

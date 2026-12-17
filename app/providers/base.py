@@ -1,0 +1,75 @@
+"""Provider interfaces. Every external source sits behind one of these."""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class Alert:
+    alert_id: str
+    headline: str
+    severity: str  # CAP: Extreme | Severe | Moderate | Minor
+    district: str | None
+    state: str | None
+    lgd_code: str | None
+    effective: datetime
+    expires: datetime
+    polygon: str | None = None  # GeoJSON text
+    raw: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ForecastPoint:
+    lat: float
+    lon: float
+    hourly_ts: list[datetime]
+    precipitation_mm: list[float]
+    snowfall_cm: list[float]
+    wind_gusts_kmh: list[float]
+    temperature_c: list[float]
+    weather_code: list[int]
+
+
+@dataclass(frozen=True)
+class Poi:
+    osm_id: str
+    name: str
+    category: str
+    lat: float
+    lon: float
+    tags: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class RouteLeg:
+    seconds: float
+    meters: float
+    geometry: str | None = None  # GeoJSON text
+    estimated: bool = False
+
+
+class AlertProvider(Protocol):
+    async def fetch_active(self) -> list[Alert]: ...
+
+
+class WeatherProvider(Protocol):
+    async def fetch_hourly(self, points: list[tuple[float, float]]) -> list[ForecastPoint]: ...
+
+
+class PoiProvider(Protocol):
+    async def fetch_bbox(
+        self, south: float, west: float, north: float, east: float
+    ) -> list[Poi]: ...
+
+
+class RoutingProvider(Protocol):
+    async def matrix(
+        self, points: list[tuple[float, float]], avoid_polygons: list[str] | None = None
+    ) -> list[list[float]]: ...
+
+    async def route(
+        self,
+        points: list[tuple[float, float]],
+        avoid_polygons: list[str] | None = None,
+    ) -> list[RouteLeg]: ...
