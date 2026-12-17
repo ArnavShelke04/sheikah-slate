@@ -50,7 +50,7 @@ app/
   events.py        in-process RiskChanged event bus
   providers/       SACHET alerts, Open-Meteo weather, Overpass POIs, geocoder,
                    shared HttpClient (UA, rate limit, retries, SQLite cache)
-  risk/            district matching, scoring, hysteresis (M2)
+  risk/            district polygons + aliases, rules, scoring, hysteresis, diff
   planner/         candidates, OR-Tools model, repair ladder (M5-M6)
   api/             routers; /health today
 web/               static Leaflet UI (M7)
@@ -72,8 +72,8 @@ replays fixtures instead of calling live services.
 | --- | --- |
 | M0 Scaffold | done |
 | M1 Providers | done |
-| M2 Risk engine | next |
-| M3 Places | pending |
+| M2 Risk engine | done |
+| M3 Places | next |
 | M4 Routing | pending |
 | M5 Planner | pending |
 | M6 Replanner | pending |

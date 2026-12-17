@@ -4,6 +4,33 @@ Decisions and deviations from the build plan, newest first. When a requirement i
 or an API response differs from the plan, record it here and pick the simplest option that
 keeps the demo working.
 
+## M2 risk engine (Dec 17, 2026)
+
+- District polygons: `data/districts/india_demo_states.geojson` has the 25 districts
+  of Uttarakhand and Himachal Pradesh with LGD codes, taken from the BharatViz LGD
+  district boundary gists (saketkc, CC-BY-4.0, derived from NIC Bharatmaps / LGD).
+  State names were title-cased in the saved file.
+- Aliases live in `data/district_aliases.yaml` (Rudraprayag, Uttarkashi, Lahaul and
+  Spiti, Simla, Udham Singh Nagar, ...). Matching tries LGD code, normalised
+  name+state, aliases, then a unique global name. Unmatched names are logged at
+  WARNING and counted on `DistrictIndex.unmatched_counts/unmatched_total`.
+- SACHET repeats each alert in HI and en-IN info blocks. `parse_active` now keeps the
+  English block when present; the saved fixture normalises to 106 alerts (18 in the
+  two demo states, 88 unmatched), and 12 merged `hazard_state` rows (Avalanche ->
+  `blizzard` level 1, six districts, two consecutive validity windows).
+- Forecast hazards are derived without elevation gates; `risk_at` applies the
+  elevation gates only when every contributing source is `forecast`, so alerts and
+  manual overrides are not elevation-gated.
+- `hazard_state` keeps one row per hazard, area and validity window. When alert and
+  forecast overlap, the higher level wins and both sources/reasons are recorded on
+  the in-memory `Hazard`. The table's single `source` column stores the primary
+  source (alert preferred); reload from DB keeps only that primary source.
+- Hysteresis requires two consecutive polls agreeing on a lower raw status before
+  de-escalating (blocked -> caution -> open). Escalations apply immediately. The
+  pending counter is in-process; persisted `place_status` holds the stabilised status.
+- Forecast grid cells are mapped to a district by point-in-polygon on the grid point;
+  cells outside the loaded states are skipped.
+
 ## M1 providers (Dec 17, 2026)
 
 - Fixtures in `data/fixtures/` were recorded live on Dec 17, 2026:

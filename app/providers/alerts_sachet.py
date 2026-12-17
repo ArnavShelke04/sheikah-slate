@@ -57,6 +57,14 @@ def parse_active(payload: dict) -> list[Alert]:
             continue
         sent = item.get("sent")
         infos = item.get("info") or []
+        # SACHET often repeats the same alert in HI and en-IN; keep English when present.
+        english = [
+            info
+            for info in infos
+            if str(info.get("language") or "").lower().startswith("en")
+        ]
+        if english:
+            infos = english
         for info in infos:
             event = (info.get("event") or "").strip()
             headline = (info.get("headline") or event).strip()
