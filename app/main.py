@@ -11,23 +11,34 @@ from fastapi.staticfiles import StaticFiles
 from app.api import api_router
 from app.config import BASE_DIR, get_settings
 from app.db import init_db
+from app.providers import build_providers
+from app.state import state
 
 log = logging.getLogger(__name__)
 WEB_DIR = BASE_DIR / "web"
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(app: FastAPI):
     settings = get_settings()
     logging.basicConfig(level=settings.log_level)
     init_db()
+    providers = build_providers(settings)
+    app.state.providers = providers
+    mode = "mock" if settings.mock_mode else "live"
+    state.provider_status = {
+        name: mode for name in ("alerts", "weather", "pois", "geocoder")
+    }
     log.info(
         "Started %s %s (mock_mode=%s)",
         settings.app_name,
         settings.app_version,
         settings.mock_mode,
     )
-    yield
+    try:
+        yield
+    finally:
+        await providers.aclose()
 
 
 def create_app() -> FastAPI:

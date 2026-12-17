@@ -29,6 +29,15 @@ uv run pytest
 uv run ruff check .
 ```
 
+Live provider check (needs real contact in `APP_USER_AGENT`; Nominatim rejects
+placeholder addresses):
+
+```bash
+APP_USER_AGENT="tourism-router/0.1 (you@example.com)" uv run python scripts/smoke_live.py
+```
+
+`MOCK_MODE=true` makes every provider replay `data/fixtures/` with no network.
+
 ## Layout
 
 ```text
@@ -39,13 +48,15 @@ app/
   models.py        district, place, alert, hazard, itinerary tables
   state.py         last poll times and provider health
   events.py        in-process RiskChanged event bus
-  providers/       AlertProvider, WeatherProvider, PoiProvider, RoutingProvider
+  providers/       SACHET alerts, Open-Meteo weather, Overpass POIs, geocoder,
+                   shared HttpClient (UA, rate limit, retries, SQLite cache)
   risk/            district matching, scoring, hysteresis (M2)
   planner/         candidates, OR-Tools model, repair ladder (M5-M6)
   api/             routers; /health today
 web/               static Leaflet UI (M7)
 data/              risk_rules.yaml, district GeoJSON, fixtures, SQLite file
 tests/             offline tests
+scripts/           smoke_live.py (live checks), seed_region.py (M3)
 deploy/            EC2 user data
 ```
 
@@ -60,8 +71,8 @@ replays fixtures instead of calling live services.
 | Milestone | Status |
 | --- | --- |
 | M0 Scaffold | done |
-| M1 Providers | next |
-| M2 Risk engine | pending |
+| M1 Providers | done |
+| M2 Risk engine | next |
 | M3 Places | pending |
 | M4 Routing | pending |
 | M5 Planner | pending |

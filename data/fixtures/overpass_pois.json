@@ -1,0 +1,33 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.4 2390de5a",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-17T10:28:29Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 3068361908,
+  "lat": 30.3403317,
+  "lon": 77.9953898,
+  "tags": {
+    "name": "Timber Engineering Museum",
+    "tourism": "museum"
+  }
+},
+{
+  "type": "node",
+  "id": 5094461427,
+  "lat": 30.3153455,
+  "lon": 78.0373119,
+  "tags": {
+    "name": "Sehetrdhara",
+    "name:en": "Sehetrdhara",
+    "tourism": "attraction"
+  }
+}
+
+  ]
+}

@@ -14,6 +14,7 @@ EXPECTED_TABLES = {
     "itinerary",
     "itinerary_stop",
     "itinerary_event",
+    "http_cache",
 }
 
 

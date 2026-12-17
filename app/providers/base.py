@@ -8,6 +8,7 @@ from typing import Protocol
 @dataclass(frozen=True)
 class Alert:
     alert_id: str
+    event: str
     headline: str
     severity: str  # CAP: Extreme | Severe | Moderate | Minor
     district: str | None
@@ -47,6 +48,23 @@ class RouteLeg:
     meters: float
     geometry: str | None = None  # GeoJSON text
     estimated: bool = False
+
+
+@dataclass(frozen=True)
+class GeoResult:
+    name: str
+    lat: float
+    lon: float
+    country: str | None = None
+    admin1: str | None = None
+    elevation_m: float | None = None
+    timezone: str | None = None
+
+
+class Geocoder(Protocol):
+    async def search(self, q: str, limit: int = 5) -> list[GeoResult]: ...
+
+    async def reverse(self, lat: float, lon: float) -> GeoResult | None: ...
 
 
 class AlertProvider(Protocol):

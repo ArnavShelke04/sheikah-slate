@@ -4,15 +4,12 @@ Geometry is stored as GeoJSON text; the working copy of district and alert
 polygons lives in memory.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-
-def utcnow() -> datetime:
-    """Naive UTC timestamp, matching SQLite's DateTime storage."""
-    return datetime.now(UTC).replace(tzinfo=None)
+from app.timeutil import utcnow
 
 
 class Base(DeclarativeBase):
@@ -131,6 +128,17 @@ class ItineraryStop(Base):
     arrive_ts: Mapped[datetime] = mapped_column(DateTime)
     depart_ts: Mapped[datetime] = mapped_column(DateTime)
     frozen: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class HttpCache(Base):
+    """Generic response cache for provider calls (geocoding, Overpass, forecast)."""
+
+    __tablename__ = "http_cache"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    body: Mapped[str] = mapped_column(Text)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class ItineraryEvent(Base):

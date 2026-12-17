@@ -1,11 +1,9 @@
 """Process-wide runtime state: last poll times and provider health."""
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 
-
-def utcnow() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
+from app.timeutil import utcnow
 
 
 @dataclass

@@ -14,7 +14,12 @@ def test_health_returns_ok():
     assert body["mock_mode"] is False
     assert body["last_alert_poll"] is None
     assert body["last_weather_poll"] is None
-    assert body["providers"] == {}
+    assert body["providers"] == {
+        "alerts": "live",
+        "weather": "live",
+        "pois": "live",
+        "geocoder": "live",
+    }
 
 
 def test_index_served():
