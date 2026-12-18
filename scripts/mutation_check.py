@@ -485,6 +485,96 @@ MUTANTS: list[Mutant] = [
         ),
         test_target="tests/test_overpass_fallback_a2.py",
     ),
+    Mutant(
+        name="optimizer:clock_error_wrong_exception",
+        rel_path="app/planner/optimizer.py",
+        old="    except (AttributeError, ValueError) as exc:",
+        new="    except (AttributeError,) as exc:",
+        test_target="tests/test_optimizer_spec_a2.py",
+    ),
+    Mutant(
+        name="optimizer:invalid_hazard_window_still_blocks",
+        rel_path="app/planner/optimizer.py",
+        old="    if hazard.level < 2 or hazard.valid_to <= hazard.valid_from:",
+        new="    if hazard.level < 2 and hazard.valid_to <= hazard.valid_from:",
+        test_target="tests/test_optimizer_spec_a2.py",
+    ),
+    Mutant(
+        name="service:outside_window_reason_wrong",
+        rel_path="app/planner/service.py",
+        old="        has_openings = False\n",
+        new="        has_openings = True\n",
+        test_target="tests/test_planner_service_cov_a2.py",
+    ),
+    Mutant(
+        name="service:drive_limit_reason_wrong",
+        rel_path="app/planner/service.py",
+        old='        return prefix + "drive time exceeds daily driving limit"',
+        new='        return prefix + "drive time unavailable"',
+        test_target="tests/test_planner_service_cov_a2.py",
+    ),
+    Mutant(
+        name="service:skip_level2_route_penalty",
+        rel_path="app/planner/service.py",
+        old="                if reasons:\n                    seconds *= 1.5",
+        new="                if reasons:\n                    seconds *= 1.0",
+        test_target="tests/test_planner_service_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:finite_travel_accepts_bool",
+        rel_path="app/planner/replanner.py",
+        old="    if isinstance(value, bool) or not isinstance(value, (int, float)):",
+        new="    if not isinstance(value, (int, float)):",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:lunch_overlap_too_strict",
+        rel_path="app/planner/replanner.py",
+        old="            if stop_arrive < lunch_end and stop_depart > lunch_start:",
+        new="            if stop_arrive < lunch_end or stop_depart > lunch_start:",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:legs_fallback_ignores_geometry",
+        rel_path="app/planner/replanner.py",
+        old="        if stop.leg_geometry:",
+        new="        if False:",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:resequence_frozen_recomputed",
+        rel_path="app/planner/replanner.py",
+        old=(
+            "            if stop.place_id in frozen:\n"
+            "                if current_time + timedelta(seconds=travel) > stop.arrive_ts:"
+        ),
+        new=(
+            "            if False:\n"
+            "                if current_time + timedelta(seconds=travel) > stop.arrive_ts:"
+        ),
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:resequence_unchanged_returns_outcome",
+        rel_path="app/planner/replanner.py",
+        old="        if not changed_any:\n            return None",
+        new="        if False:\n            return None",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:resolve_keeps_duplicate_dropped",
+        rel_path="app/planner/replanner.py",
+        old="            if item.place_id in selected_ids or item.place_id in seen_dropped:",
+        new="            if item.place_id in selected_ids:",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:keep_null_dropped_item",
+        rel_path="app/planner/replanner.py",
+        old="            if item.place_id is None:\n                continue",
+        new="            if item.place_id is None:\n                pass",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
 ]
 
 
