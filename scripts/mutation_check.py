@@ -459,6 +459,32 @@ MUTANTS: list[Mutant] = [
         new='            log.info("Loaded %d seed places from %s", 0, seed_path)',
         test_target="tests/test_seed_dated_a2.py",
     ),
+    Mutant(
+        name="overpass:drop_mail_ru_fallback",
+        rel_path="app/providers/osm_overpass.py",
+        old='    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",\n',
+        new="",
+        test_target="tests/test_overpass_fallback_a2.py",
+    ),
+    Mutant(
+        name="overpass:mail_ru_after_private_coffee",
+        rel_path="app/providers/osm_overpass.py",
+        old=(
+            "FALLBACK_OVERPASS_URLS = (\n"
+            '    "https://overpass-api.de/api/interpreter",\n'
+            '    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",\n'
+            '    "https://overpass.private.coffee/api/interpreter",\n'
+            ")"
+        ),
+        new=(
+            "FALLBACK_OVERPASS_URLS = (\n"
+            '    "https://overpass-api.de/api/interpreter",\n'
+            '    "https://overpass.private.coffee/api/interpreter",\n'
+            '    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",\n'
+            ")"
+        ),
+        test_target="tests/test_overpass_fallback_a2.py",
+    ),
 ]
 
 

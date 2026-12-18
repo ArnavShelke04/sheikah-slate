@@ -23,6 +23,7 @@ def build_query(south: float, west: float, north: float, east: float) -> str:
 
 FALLBACK_OVERPASS_URLS = (
     "https://overpass-api.de/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
 )
 

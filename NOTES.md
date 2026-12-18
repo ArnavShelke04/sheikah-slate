@@ -8,6 +8,12 @@ keeps the demo working.
 
 A0-A8 implemented on branch `a/person-a` (A9 OpenTripMap skipped per team decision).
 
+- **Overpass fallback mirrors (Dec 18 fix pass):** Re-added
+  `https://maps.mail.ru/osm/tools/overpass/api/interpreter` to `FALLBACK_OVERPASS_URLS`
+  between `overpass-api.de` and `private.coffee`. During fixture capture mail.ru answered
+  while overpass-api.de returned 502, so keeping every known fallback is worth the extra
+  attempt before raising `ProviderError`.
+
 - **A0 Test reset & freeze guard:**
   - Deleted `tests/test_risk_rules.py` and `tests/test_candidates.py`, fixed `test_risk_scoring.py`, strengthened provider fixture assertions, added `tests/superseded.txt` + `conftest.py` hook, `scripts/check_tests_frozen.sh`, `scripts/mutation_check.py`, and `tests/test_existing_a.py`. Tagged `tests-frozen-1`.
 - **A1 Scheduler (`app/jobs.py`, `app/main.py`):**
