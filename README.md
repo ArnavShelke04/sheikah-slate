@@ -16,6 +16,14 @@ uv run uvicorn app.main:app --reload
 - API docs: http://localhost:8000/docs
 - Health: http://localhost:8000/health
 
+Frontend (React + Vite, builds static files into `web/`):
+
+```bash
+cd frontend
+npm install
+npm run build        # outputs to ../web
+```
+
 Docker:
 
 ```bash
@@ -53,7 +61,8 @@ app/
   risk/            district polygons + aliases, rules, scoring, hysteresis, diff
   planner/         candidates, OR-Tools model, repair ladder (M5-M6)
   api/             routers; /health today
-web/               static Leaflet UI (M7)
+web/               built static UI served by FastAPI (/static, index at /)
+frontend/          React + Vite source; `npm run build` writes static output to web/
 data/              risk_rules.yaml, district GeoJSON, fixtures, SQLite file
 tests/             offline tests
 scripts/           smoke_live.py (live checks), seed_region.py (M3)
@@ -100,13 +109,7 @@ uv run uvicorn app.main:app --reload
 
 Open http://localhost:8000/ and keep the browser on the map.
 
-1. **Plan a trip.** Search a base such as `Dehradun, Mussoorie` and pick it from
-   the suggestions (if A's `/geocode` is not wired, type the base name and use
-   the seeded places). Set start/end datetimes, interests, pace and must-visit
-   stops, then press **Plan trip**. The map shows numbered stops and route
-   lines; the side list groups stops by day with status chips (`open`,
-   `caution`, `blocked`) and lists skipped places under "Not included".
-   The trip is saved as version 1.
+1. **Plan a trip.** Pick hotel/base by search or map click. Set start/end dates and travel mode (`car`/`van`/`bus`/`bike`/`scooter`). Add stops by search or map pin (custom places created via `POST /places/custom` and sent as `must_visit_ids`). Press **Plan trip**. Map shows numbered stops and route lines; side list groups stops by day with status chips (`open`, `caution`, `blocked`) and skipped places under "Not included". Advanced options (pace, day window, max daily travel) are collapsed.
 2. **Fire an alert.** In mock mode use A's "Fire alert" demo panel, or call
    `POST /simulate` with a district containing a remaining stop:
    ```bash
