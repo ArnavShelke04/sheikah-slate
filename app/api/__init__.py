@@ -1,9 +1,13 @@
 from fastapi import APIRouter
 
-from app.api import health, itineraries, stream
+from app.api import admin, health, itineraries, places, risk, stream, user_lists
 
 api_router = APIRouter()
 api_router.include_router(health.router)
+api_router.include_router(places.router)
+api_router.include_router(user_lists.router)
+api_router.include_router(risk.router)
+api_router.include_router(admin.router)
 api_router.include_router(itineraries.router)
 api_router.include_router(stream.router)
 

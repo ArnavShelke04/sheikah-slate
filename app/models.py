@@ -59,6 +59,7 @@ class UserListItem(Base):
     list_id: Mapped[int] = mapped_column(ForeignKey("user_list.id"), index=True)
     place_id: Mapped[int] = mapped_column(ForeignKey("place.id"))
     priority: Mapped[int] = mapped_column(Integer, default=0)
+    visit_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class AlertRaw(Base):
@@ -91,6 +92,8 @@ class PlaceStatus(Base):
     status: Mapped[str] = mapped_column(String, default="open")  # open | caution | blocked
     reasons: Mapped[str | None] = mapped_column(Text)  # JSON list
     as_of: Mapped[datetime] = mapped_column(DateTime)
+    pending_status: Mapped[str | None] = mapped_column(String, nullable=True)
+    pending_count: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class RouteCache(Base):

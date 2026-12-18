@@ -340,6 +340,20 @@ def format_reason(hazard: Hazard) -> str:
 
 def risk_at(place, t: datetime, hazards: list[Hazard], rules: RiskRules) -> RiskResult:
     """Evaluate a place at a planned arrival time, not 'now'."""
+    overrides = [
+        hazard
+        for hazard in hazards
+        if hazard.source == "override"
+        and hazard.valid_from <= t < hazard.valid_to
+        and _hazard_covers_place(place, hazard)
+    ]
+    if overrides:
+        chosen = max(overrides, key=lambda h: (h.level, h.valid_from))
+        level = chosen.level
+        status = rules.status_for_level(level)
+        reasons = [format_reason(chosen)]
+        return RiskResult(level=level, status=status, reasons=reasons)
+
     matched = [
         hazard
         for hazard in hazards

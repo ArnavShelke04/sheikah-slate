@@ -23,7 +23,9 @@ def write_hazard_states(session: Session, hazards: list[Hazard]) -> None:
     """Rewrite hazard_state on every poll."""
     session.query(HazardState).delete()
     for hazard in hazards:
-        if hazard.level <= 0 or hazard.valid_to <= hazard.valid_from:
+        if (
+            hazard.level <= 0 and hazard.source != "override"
+        ) or hazard.valid_to <= hazard.valid_from:
             continue
         session.add(
             HazardState(
@@ -125,11 +127,34 @@ class HysteresisEntry:
 class Hysteresis:
     """Escalate immediately; de-escalate only after two consecutive polls agree."""
 
-    def __init__(self, initial: dict[int, str] | None = None) -> None:
+    def __init__(
+        self,
+        initial: dict[int, str] | None = None,
+        *,
+        entries: dict[int, HysteresisEntry] | None = None,
+    ) -> None:
         self._entries: dict[int, HysteresisEntry] = {
             place_id: HysteresisEntry(status=status)
             for place_id, status in (initial or {}).items()
         }
+        if entries:
+            self._entries.update(entries)
+
+    @classmethod
+    def load_from_session(cls, session: Session) -> "Hysteresis":
+        rows = session.query(PlaceStatus).all()
+        loaded = {
+            row.place_id: HysteresisEntry(
+                status=row.status or "open",
+                pending=row.pending_status,
+                pending_count=int(row.pending_count or 0),
+            )
+            for row in rows
+        }
+        return cls(entries=loaded)
+
+    def entry_of(self, place_id: int) -> HysteresisEntry | None:
+        return self._entries.get(place_id)
 
     def status_of(self, place_id: int) -> str | None:
         entry = self._entries.get(place_id)
@@ -200,12 +225,15 @@ def recompute_place_status(
         result = RiskResult(level=raw.level, status=status, reasons=raw.reasons)
         results[place.id] = result
         if persist:
+            entry = hysteresis.entry_of(place.id)
             session.merge(
                 PlaceStatus(
                     place_id=place.id,
                     status=status,
                     reasons=json.dumps(raw.reasons),
                     as_of=now,
+                    pending_status=entry.pending if entry else None,
+                    pending_count=entry.pending_count if entry else 0,
                 )
             )
     if persist:

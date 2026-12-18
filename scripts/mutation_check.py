@@ -1,0 +1,327 @@
+"""Mutation gate runner for Sheikah Slate.
+
+Applies small single-line source mutations in an isolated temporary copy of the
+repository and verifies the test suite kills every mutant.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@dataclass(frozen=True)
+class Mutant:
+    name: str
+    rel_path: str
+    old: str
+    new: str
+    test_target: str = "tests"
+
+
+MUTANTS: list[Mutant] = [
+    Mutant(
+        name="risk_store:write_hazard_states_skip_delete",
+        rel_path="app/risk/store.py",
+        old="    session.query(HazardState).delete()",
+        new="    pass",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_store:diff_ignore_level_decrease",
+        rel_path="app/risk/store.py",
+        old="        elif previous.level != hazard.level:",
+        new="        elif hazard.level > previous.level:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="events:publish_noop",
+        rel_path="app/events.py",
+        old="                queue.put_nowait(event)",
+        new="                pass",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="http:zero_nominatim_interval",
+        rel_path="app/providers/http.py",
+        old='    "nominatim.openstreetmap.org": 1.0,',
+        new='    "nominatim.openstreetmap.org": 0.0,',
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="http:skip_429_retry",
+        rel_path="app/providers/http.py",
+        old="RETRY_STATUSES = {429, 502, 503, 504}",
+        new="RETRY_STATUSES = {502, 503, 504}",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="http:cache_never_expires",
+        rel_path="app/providers/http.py",
+        old="            if row.expires_at is not None and row.expires_at <= utcnow():",
+        new="            if False:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:heavy_rain_strict_gt",
+        rel_path="app/risk/scoring.py",
+        old="            if rain_24h >= heavy_rain:",
+        new="            if rain_24h > heavy_rain:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:very_heavy_rain_strict_gt",
+        rel_path="app/risk/scoring.py",
+        old="                if rain_24h >= very_heavy_rain:",
+        new="                if rain_24h > very_heavy_rain:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:snow_strict_gt",
+        rel_path="app/risk/scoring.py",
+        old="            if snow_24h >= snow_threshold:",
+        new="            if snow_24h > snow_threshold:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:risk_at_closed_end",
+        rel_path="app/risk/scoring.py",
+        old="        if hazard.level > 0\n        and hazard.valid_from <= t < hazard.valid_to",
+        new="        if hazard.level > 0\n        and hazard.valid_from <= t <= hazard.valid_to",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:unknown_elevation_passes",
+        rel_path="app/risk/scoring.py",
+        old="    return elevation is not None and elevation >= minimum",
+        new="    return elevation is None or elevation >= minimum",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:gate_alerts_too",
+        rel_path="app/risk/scoring.py",
+        old='    if not sources <= {"forecast"}:',
+        new="    if False:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="alerts_sachet:skip_success_check",
+        rel_path="app/providers/alerts_sachet.py",
+        old='    if not isinstance(payload, dict) or not payload.get("success"):',
+        new="    if not isinstance(payload, dict):",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="overpass:skip_elements_check",
+        rel_path="app/providers/osm_overpass.py",
+        old='    if "elements" not in payload:',
+        new="    if False:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="overpass:temple_becomes_attraction",
+        rel_path="app/providers/osm_overpass.py",
+        old='        return "temple"',
+        new='        return "attraction"',
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="districts:accept_ambiguous_name",
+        rel_path="app/risk/districts.py",
+        old="            if len(global_matches) == 1:",
+        new="            if len(global_matches) >= 1:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="rules:visit_minutes_fallback_changed",
+        rel_path="app/risk/rules.py",
+        old='        return int(defaults.get(category, defaults.get("default", 60)))',
+        new='        return int(defaults.get(category, 999))',
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="jobs:skip_active_eval_times",
+        rel_path="app/jobs.py",
+        old="            eval_times = active_eval_times(session, now=now)",
+        new="            eval_times = {}",
+        test_target="tests/test_jobs_a1.py",
+    ),
+    Mutant(
+        name="jobs:skip_alert_poll_timestamp",
+        rel_path="app/jobs.py",
+        old="        self.state.last_alert_poll = now\n        self.state.last_weather_poll = now",
+        new="        self.state.last_weather_poll = now",
+        test_target="tests/test_jobs_a1.py",
+    ),
+    Mutant(
+        name="hysteresis:drop_pending_count_load",
+        rel_path="app/risk/store.py",
+        old="                pending_count=int(row.pending_count or 0),",
+        new="                pending_count=0,",
+        test_target="tests/test_hysteresis_persist_a5.py",
+    ),
+    Mutant(
+        name="hysteresis:drop_pending_status_persist",
+        rel_path="app/risk/store.py",
+        old="                    pending_status=entry.pending if entry else None,",
+        new="                    pending_status=None,",
+        test_target="tests/test_hysteresis_persist_a5.py",
+    ),
+    Mutant(
+        name="seed:disable_50m_dedupe",
+        rel_path="scripts/seed_region.py",
+        old=(
+            "            if _haversine_meters(existing.lat, existing.lon, poi.lat, poi.lon)"
+            " <= radius_m:"
+        ),
+        new="            if False:",
+        test_target="tests/test_seed_a2.py",
+    ),
+    Mutant(
+        name="seed:skip_two_second_tile_gap",
+        rel_path="scripts/seed_region.py",
+        old="        if idx > 0:\n            await sleep_fn(OVERPASS_TILE_GAP_SECONDS)",
+        new="        if False:\n            await sleep_fn(OVERPASS_TILE_GAP_SECONDS)",
+        test_target="tests/test_seed_a2.py",
+    ),
+    Mutant(
+        name="user_lists:skip_score_boost",
+        rel_path="app/api/user_lists.py",
+        old="    return round(float(base_score or 0.0) * (1.5 + 0.25 * max(0, priority)) + 2.0, 4)",
+        new="    return float(base_score or 0.0)",
+        test_target="tests/test_user_lists_a3.py",
+    ),
+    Mutant(
+        name="user_lists:drop_visit_minutes_override",
+        rel_path="app/api/user_lists.py",
+        old=(
+            "                    visit_override if visit_override is not None"
+            " else place.visit_minutes"
+        ),
+        new="                    place.visit_minutes",
+        test_target="tests/test_user_lists_a3.py",
+    ),
+    Mutant(
+        name="admin:skip_token_check",
+        rel_path="app/api/admin.py",
+        old=(
+            "    if not expected or not supplied or not hmac.compare_digest(supplied, expected):"
+        ),
+        new="    if False:",
+        test_target="tests/test_data_api_a4.py",
+    ),
+    Mutant(
+        name="risk:override_level_zero_ignored",
+        rel_path="app/risk/scoring.py",
+        old=(
+            '    overrides = [\n        hazard\n        for hazard in hazards\n'
+            '        if hazard.source == "override"'
+        ),
+        new=(
+            "    overrides = []\n    _unused = [\n        hazard\n"
+            "        for hazard in hazards\n        if False"
+        ),
+        test_target="tests/test_data_api_a4.py",
+    ),
+    Mutant(
+        name="valhalla:skip_exclude_polygons_matrix",
+        rel_path="app/providers/routing_valhalla.py",
+        old=(
+            '        body: dict = {"sources": locs, "targets": locs, "costing": "auto"}\n'
+            '        if exclude:\n            body["exclude_polygons"] = exclude'
+        ),
+        new='        body: dict = {"sources": locs, "targets": locs, "costing": "auto"}',
+        test_target="tests/test_valhalla_a6.py",
+    ),
+    Mutant(
+        name="valhalla:skip_estimated_flag_on_fallback",
+        rel_path="app/providers/routing_valhalla.py",
+        old="        self.estimated = True\n        if self.allow_osrm_fallback:",
+        new="        self.estimated = False\n        if self.allow_osrm_fallback:",
+        test_target="tests/test_valhalla_a6.py",
+    ),
+]
+
+
+def _copy_repo(dest: Path) -> None:
+    for item in ("app", "tests", "data", "web", "scripts", "pyproject.toml"):
+        src = ROOT / item
+        if src.is_dir():
+            shutil.copytree(src, dest / item)
+        elif src.exists():
+            shutil.copy2(src, dest / item)
+
+
+def run_mutations(full_suite: bool = False, only: str | None = None) -> int:
+    selected = [m for m in MUTANTS if not only or only in m.name]
+    killed = 0
+    survived: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="mutation-gate-") as tmp:
+        work = Path(tmp)
+        _copy_repo(work)
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(work)
+        for mutant in selected:
+            target = work / mutant.rel_path
+            original = target.read_text(encoding="utf-8")
+            if original.count(mutant.old) != 1:
+                count = original.count(mutant.old)
+                print(
+                    f"[ERROR] {mutant.name}: pattern count={count} in {mutant.rel_path}",
+                    flush=True,
+                )
+                survived.append(mutant.name)
+                continue
+            target.write_text(original.replace(mutant.old, mutant.new, 1), encoding="utf-8")
+            try:
+                cmd = [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-x",
+                    "-q",
+                    "tests" if full_suite else mutant.test_target,
+                ]
+                proc = subprocess.run(
+                    cmd,
+                    cwd=work,
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                )
+                if proc.returncode != 0:
+                    killed += 1
+                    print(f"[KILLED]   {mutant.name}", flush=True)
+                else:
+                    survived.append(mutant.name)
+                    print(f"[SURVIVED] {mutant.name}", flush=True)
+            finally:
+                target.write_text(original, encoding="utf-8")
+
+    total = len(selected)
+    print(f"Mutants: {killed}/{total} killed")
+    if survived:
+        print("Survived:", ", ".join(survived))
+        return 1
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run mutation checks against the test suite.")
+    parser.add_argument("--full", action="store_true", help="Run full pytest suite per mutant.")
+    parser.add_argument("--only", help="Run only mutants whose name contains this substring.")
+    args = parser.parse_args()
+    return run_mutations(full_suite=args.full, only=args.only)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

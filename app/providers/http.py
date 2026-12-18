@@ -114,6 +114,24 @@ class HttpClient:
             "POST", url, params=None, data=data, cache_ttl=cache_ttl, headers=headers
         )
 
+    async def post_body(
+        self,
+        url: str,
+        json_body: Any,
+        *,
+        cache_ttl: int = 0,
+        headers: dict[str, str] | None = None,
+    ) -> Any:
+        return await self._request_json(
+            "POST",
+            url,
+            params=None,
+            data=None,
+            json_body=json_body,
+            cache_ttl=cache_ttl,
+            headers=headers,
+        )
+
     async def _request_json(
         self,
         method: str,
@@ -123,8 +141,9 @@ class HttpClient:
         data: dict[str, Any] | None,
         cache_ttl: int,
         headers: dict[str, str] | None,
+        json_body: Any = None,
     ) -> Any:
-        cache_key = self._cache_key(method, url, params, data)
+        cache_key = self._cache_key(method, url, params, data if data is not None else json_body)
         if cache_ttl > 0:
             cached = self._cache_read(cache_key)
             if cached is not None:
@@ -141,7 +160,7 @@ class HttpClient:
                 with attempt:
                     await self._limiter.wait(host)
                     response = await self._client.request(
-                        method, url, params=params, data=data, headers=headers
+                        method, url, params=params, data=data, json=json_body, headers=headers
                     )
                     if response.status_code in RETRY_STATUSES:
                         raise _RetryableStatus(response)

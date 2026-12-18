@@ -206,6 +206,9 @@ async def create_plan_bundle(
     pace_settings(request.pace, time_rules)  # validates pace early
     days = _build_days(request, time_rules)
     places = list(places) if places is not None else load_places(session)
+    from app.api.user_lists import apply_user_list_scores
+
+    places = apply_user_list_scores(session, places)
     avoid = avoid_polygons_for(hazards, session, min_level=3)
 
     eval_times = {

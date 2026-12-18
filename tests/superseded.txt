@@ -1,0 +1,2 @@
+# Superseded frozen tests. One nodeid per line:
+# tests/test_x.py::test_y  # reason; replaced by tests/test_x_v2.py::test_z

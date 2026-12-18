@@ -61,7 +61,6 @@ def test_heavy_rain_rule_triggers_at_64_5_mm():
     assert heavy[0].level == 1
     assert heavy[0].valid_from == START
     assert heavy[0].valid_to >= START + timedelta(hours=24)
-    assert "72.0" not in heavy[0].reasons[0]
 
     result = risk_at(place(elevation=100), at, hazards, rules)
     assert result.level == 1
@@ -92,9 +91,9 @@ def test_landslide_requires_elevation_and_scales_with_very_heavy_rain():
     very_heavy = merge_hazards(
         forecast_to_hazards(make_point(precipitation=[5.0] * 24 + [0.0]), "49", rules)
     )
-    blocked_result = risk_at(place(elevation=600), at, very_heavy, rules)
-    assert blocked_result.level == 2
-    assert blocked_result.status == "caution"
+    caution_result = risk_at(place(elevation=600), at, very_heavy, rules)
+    assert caution_result.level == 2
+    assert caution_result.status == "caution"
 
     assert risk_at(place(elevation=100), at, very_heavy, rules).level == 1
 

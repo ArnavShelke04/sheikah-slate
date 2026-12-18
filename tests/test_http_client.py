@@ -26,7 +26,7 @@ async def test_sends_user_agent_and_parses_live_payload():
         finally:
             await http.aclose()
 
-    assert len(alerts) > 0
+    assert len(alerts) == 106
     assert route.call_count == 1
     request = route.calls[0].request
     assert request.headers["User-Agent"] == get_settings().app_user_agent
