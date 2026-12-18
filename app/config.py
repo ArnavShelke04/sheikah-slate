@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     db_path: Path = DATA_DIR / "tourism.db"
     alert_poll_seconds: int = 300
     weather_poll_seconds: int = 3600
+    poll_on_startup: bool = False
 
     mock_mode: bool = False
     allowed_origins: str = "*"

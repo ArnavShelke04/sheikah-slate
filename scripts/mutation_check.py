@@ -147,6 +147,20 @@ MUTANTS: list[Mutant] = [
         new='        return int(defaults.get(category, 999))',
         test_target="tests/test_existing_a.py",
     ),
+    Mutant(
+        name="jobs:skip_active_eval_times",
+        rel_path="app/jobs.py",
+        old="            eval_times = active_eval_times(session, now=now)",
+        new="            eval_times = {}",
+        test_target="tests/test_jobs_a1.py",
+    ),
+    Mutant(
+        name="jobs:skip_alert_poll_timestamp",
+        rel_path="app/jobs.py",
+        old="        self.state.last_alert_poll = now\n        self.state.last_weather_poll = now",
+        new="        self.state.last_weather_poll = now",
+        test_target="tests/test_jobs_a1.py",
+    ),
 ]
 
 
@@ -159,7 +173,8 @@ def _copy_repo(dest: Path) -> None:
             shutil.copy2(src, dest / item)
 
 
-def run_mutations(full_suite: bool = False) -> int:
+def run_mutations(full_suite: bool = False, only: str | None = None) -> int:
+    selected = [m for m in MUTANTS if not only or only in m.name]
     killed = 0
     survived: list[str] = []
     with tempfile.TemporaryDirectory(prefix="mutation-gate-") as tmp:
@@ -167,7 +182,7 @@ def run_mutations(full_suite: bool = False) -> int:
         _copy_repo(work)
         env = dict(os.environ)
         env["PYTHONPATH"] = str(work)
-        for mutant in MUTANTS:
+        for mutant in selected:
             target = work / mutant.rel_path
             original = target.read_text(encoding="utf-8")
             if original.count(mutant.old) != 1:
@@ -205,7 +220,7 @@ def run_mutations(full_suite: bool = False) -> int:
             finally:
                 target.write_text(original, encoding="utf-8")
 
-    total = len(MUTANTS)
+    total = len(selected)
     print(f"Mutants: {killed}/{total} killed")
     if survived:
         print("Survived:", ", ".join(survived))
@@ -216,8 +231,9 @@ def run_mutations(full_suite: bool = False) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run mutation checks against the test suite.")
     parser.add_argument("--full", action="store_true", help="Run full pytest suite per mutant.")
+    parser.add_argument("--only", help="Run only mutants whose name contains this substring.")
     args = parser.parse_args()
-    return run_mutations(full_suite=args.full)
+    return run_mutations(full_suite=args.full, only=args.only)
 
 
 if __name__ == "__main__":

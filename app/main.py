@@ -1,8 +1,9 @@
-"""FastAPI entry point. The lifespan starts storage (and later the scheduler)."""
+"""FastAPI entry point. The lifespan starts storage and APScheduler polling jobs."""
 
 import logging
 from contextlib import asynccontextmanager
 
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -10,8 +11,13 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import api_router
 from app.config import BASE_DIR, get_settings
-from app.db import init_db
+from app.db import get_session_factory, init_db
+from app.events import bus
+from app.jobs import RiskPoller
 from app.providers import build_providers
+from app.risk.districts import get_district_index, store_districts
+from app.risk.rules import load_rules
+from app.risk.store import RiskEngine
 from app.state import state
 
 log = logging.getLogger(__name__)
@@ -23,12 +29,44 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     logging.basicConfig(level=settings.log_level)
     init_db()
+    session_factory = get_session_factory()
+    index = get_district_index()
+    with session_factory() as session:
+        store_districts(session, index)
+
     providers = build_providers(settings)
+    risk_engine = RiskEngine(index, load_rules(), event_bus=bus)
+    poller = RiskPoller(session_factory, providers, risk_engine, runtime_state=state)
+    scheduler = AsyncIOScheduler()
+    scheduler.add_job(
+        poller.poll_alerts,
+        "interval",
+        seconds=settings.alert_poll_seconds,
+        id="poll_alerts",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        poller.poll_weather,
+        "interval",
+        seconds=settings.weather_poll_seconds,
+        id="poll_weather",
+        replace_existing=True,
+    )
+    scheduler.start()
+
     app.state.providers = providers
+    app.state.risk_engine = risk_engine
+    app.state.poller = poller
+    app.state.scheduler = scheduler
     mode = "mock" if settings.mock_mode else "live"
     state.provider_status = {
         name: mode for name in ("alerts", "weather", "pois", "geocoder")
     }
+    if settings.poll_on_startup:
+        try:
+            await poller.poll_all()
+        except Exception:
+            log.exception("Initial startup poll failed")
     log.info(
         "Started %s %s (mock_mode=%s)",
         settings.app_name,
@@ -38,6 +76,7 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        scheduler.shutdown(wait=False)
         await providers.aclose()
 
 
