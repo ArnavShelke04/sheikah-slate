@@ -10,9 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
       - run: uv sync --frozen
+      - name: Enforce frozen tests on pull requests
+        if: github.event_name == 'pull_request'
+        run: bash scripts/check_tests_frozen.sh "origin/${{ github.base_ref }}"
       - run: uv run ruff check .
       - run: uv run pytest

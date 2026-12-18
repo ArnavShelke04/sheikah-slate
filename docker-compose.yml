@@ -3,13 +3,14 @@ services:
     build: .
     image: tourism-router:dev
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - path: .env
         required: false
     environment:
       DB_PATH: /data/tourism.db
       VALHALLA_URL: http://valhalla:8002
+      POLL_ON_STARTUP: ${POLL_ON_STARTUP:-true}
     volumes:
       - ./data:/data
     depends_on:
@@ -26,3 +27,22 @@ services:
     expose:
       - "8002"
     restart: unless-stopped
+
+  proxy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
