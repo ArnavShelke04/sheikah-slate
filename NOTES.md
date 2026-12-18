@@ -4,9 +4,19 @@ Decisions and deviations from the build plan, newest first. When a requirement i
 or an API response differs from the plan, record it here and pick the simplest option that
 keeps the demo working.
 
-## A track (Dec 18, 2026)
+## A notes (Dec 18, 2026)
 
 A0-A8 implemented on branch `a/person-a` (A9 OpenTripMap skipped per team decision).
+
+- **Commit 81ef7bd and A2 fix pass:** `81ef7bd` updated the A2 data/routing
+  surface (HTTP retries, shared routing provider, Overpass fallback/subdivision,
+  Open-Meteo batching, places seed dedupe and Valhalla estimated state) and is
+  covered by `tests/test_commit_81ef7bd_a2.py`. The follow-up A2 fix pass aligned
+  Valhalla deploy defaults and per-task `estimated` isolation, replaced the
+  synthetic seed with the real dated 300-place seed, restored the `maps.mail.ru`
+  Overpass fallback, added `coverage`/`pytest-cov` with >90% planner branch
+  coverage, and replaced weak seed/deploy assertions with strict replacement
+  tests recorded in `tests/superseded.txt`.
 
 - **Overpass fallback mirrors (Dec 18 fix pass):** Re-added
   `https://maps.mail.ru/osm/tools/overpass/api/interpreter` to `FALLBACK_OVERPASS_URLS`

@@ -73,12 +73,12 @@ replays fixtures instead of calling live services.
 | M0 Scaffold | done |
 | M1 Providers | done |
 | M2 Risk engine | done |
-| M3 Places | next |
-| M4 Routing | B estimated router done; Valhalla (A) pending |
-| M5 Planner | B track done; candidate API integration (A) pending |
-| M6 Replanner | B track done; `/simulate` and scheduler (A) pending |
-| M7 UI | B traveler UI done; risk layer/demo panel (A) pending |
-| M8 Deploy | pending |
+| M3 Places | done |
+| M4 Routing | done; Valhalla tile build pending |
+| M5 Planner | done |
+| M6 Replanner | done |
+| M7 UI | done |
+| M8 Deploy | done; live deploy rehearsal pending |
 | M9 Hardening | pending |
 
 ## Attribution
