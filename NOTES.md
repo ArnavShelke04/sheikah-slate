@@ -17,6 +17,12 @@ A0-A8 implemented on branch `a/person-a` (A9 OpenTripMap skipped per team decisi
   Overpass fallback, added `coverage`/`pytest-cov` with >90% planner branch
   coverage, and replaced weak seed/deploy assertions with strict replacement
   tests recorded in `tests/superseded.txt`.
+- **Demo seed and tag integration:** No `data/seed/places_demo.json` was added;
+  `data/demo_places_b.json` (40 hand-checked places loaded by
+  `scripts/seed_demo_b.py`) replaces it for the B demo flow, while deployed
+  startup continues to load the dated 300-place OSM seed. `deploy/user_data.sh`
+  keeps `BRANCH=main`. The missing `tests-frozen-1` tag was recreated locally on
+  the A0 test-reset commit `7a01133`.
 
 - **Overpass fallback mirrors (Dec 18 fix pass):** Re-added
   `https://maps.mail.ru/osm/tools/overpass/api/interpreter` to `FALLBACK_OVERPASS_URLS`
