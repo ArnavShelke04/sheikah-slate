@@ -1,2 +1,8 @@
 # Superseded frozen tests. One nodeid per line:
 # tests/test_x.py::test_y  # reason; replaced by tests/test_x_v2.py::test_z
+tests/test_seed_a2.py::test_build_tiles_covers_demo_states_with_positive_area  # weak >=12 and all() loop; replaced by tests/test_seed_strict_a2.py::test_build_tiles_exact_demo_state_grid
+tests/test_seed_a2.py::test_seed_from_overpass_queries_one_tile_at_a_time_with_two_second_gap  # if branch in test body; replaced by tests/test_seed_strict_a2.py::test_seed_from_overpass_uses_exact_tiles_sleeps_and_processed_record
+tests/test_seed_a2.py::test_committed_seed_file_has_at_least_200_places_with_district_codes_and_loads_db  # weak >=200/>=1 and all() loops; replaced by tests/test_seed_strict_a2.py::test_seed_file_has_exact_count_sources_and_complete_metadata and test_seed_into_db_loads_exact_300_places_and_dehradun_bbox
+tests/test_deploy_a8.py::test_compose_has_app_valhalla_proxy_restart_and_env_example_has_domain  # all() loop and mixed behaviours; replaced by tests/test_deploy_strict_a2.py::test_compose_services_restart_policies_are_exact and test_compose_proxy_publishes_exact_ports
+tests/test_deploy_a8.py::test_ci_workflow_runs_on_main_and_checks_frozen_tests  # next()/any() loops; replaced by tests/test_deploy_strict_a2.py::test_ci_push_trigger_is_exactly_main_and_pull_request and test_ci_checkout_fetches_full_history
+tests/test_deploy_a8.py::test_end_to_end_mock_mode_plan_simulate_replan_with_reason  # for/if/all/any loops and len>=1; replaced by tests/test_deploy_strict_a2.py::test_e2e_mock_mode_plan_simulate_replan_is_exact

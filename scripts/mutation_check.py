@@ -190,7 +190,7 @@ MUTANTS: list[Mutant] = [
         rel_path="scripts/seed_region.py",
         old="        if idx > 0:\n            await sleep_fn(OVERPASS_TILE_GAP_SECONDS)",
         new="        if False:\n            await sleep_fn(OVERPASS_TILE_GAP_SECONDS)",
-        test_target="tests/test_seed_a2.py",
+        test_target="tests/test_seed_strict_a2.py",
     ),
     Mutant(
         name="user_lists:skip_score_boost",
@@ -575,6 +575,113 @@ MUTANTS: list[Mutant] = [
         new="            if item.place_id is None:\n                pass",
         test_target="tests/test_replanner_spec_cov_a2.py",
     ),
+    Mutant(
+        name="seed_strict:tile_rounding_two_places",
+        rel_path="scripts/seed_region.py",
+        old=(
+            "                    (round(lat, 4), round(lon, 4), round(next_lat, 4),"
+            " round(next_lon, 4))"
+        ),
+        new=(
+            "                    (round(lat, 2), round(lon, 2), round(next_lat, 2),"
+            " round(next_lon, 2))"
+        ),
+        test_target="tests/test_seed_strict_a2.py",
+    ),
+    Mutant(
+        name="seed_strict:double_added_count",
+        rel_path="app/api/places.py",
+        old="        added += 1\n    session.commit()\n    return added",
+        new="        added += 2\n    session.commit()\n    return added",
+        test_target="tests/test_seed_strict_a2.py",
+    ),
+    Mutant(
+        name="seed_strict:default_hours_changed",
+        rel_path="scripts/seed_region.py",
+        old='DEFAULT_HOURS = "09:00-18:00"',
+        new='DEFAULT_HOURS = "08:00-18:00"',
+        test_target="tests/test_seed_strict_a2.py",
+    ),
+    Mutant(
+        name="seed_strict:bbox_filter_inverted",
+        rel_path="app/api/places.py",
+        old="    if bbox is not None:",
+        new="    if bbox is None:",
+        test_target="tests/test_seed_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:compose_drop_https_port",
+        rel_path="docker-compose.yml",
+        old='      - "443:443"',
+        new='      - "444:443"',
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:ci_fetch_depth_shallow",
+        rel_path=".github/workflows/ci.yml",
+        old="          fetch-depth: 0",
+        new="          fetch-depth: 1",
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:ci_guard_base_ref_main",
+        rel_path=".github/workflows/ci.yml",
+        old='run: bash scripts/check_tests_frozen.sh "origin/${{ github.base_ref }}"',
+        new='run: bash scripts/check_tests_frozen.sh "origin/main"',
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:ci_push_branch_develop",
+        rel_path=".github/workflows/ci.yml",
+        old="    branches: [main]",
+        new="    branches: [develop]",
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:env_example_domain_changed",
+        rel_path=".env.example",
+        old="DOMAIN=example.com",
+        new="DOMAIN=example.org",
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:caddy_flush_interval_changed",
+        rel_path="deploy/Caddyfile",
+        old="		flush_interval -1",
+        new="		flush_interval 0",
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:simulate_never_published",
+        rel_path="app/api/admin.py",
+        old=(
+            '        "level": payload.level,\n'
+            '        "published": event is not None,\n'
+            '        "changed_place_ids": event.place_ids if event else [],'
+        ),
+        new=(
+            '        "level": payload.level,\n'
+            '        "published": False,\n'
+            '        "changed_place_ids": event.place_ids if event else [],'
+        ),
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:simulate_drop_changed_ids",
+        rel_path="app/api/admin.py",
+        old=(
+            '        "level": payload.level,\n'
+            '        "published": event is not None,\n'
+            '        "changed_place_ids": event.place_ids if event else [],'
+        ),
+        new=(
+            '        "level": payload.level,\n'
+            '        "published": event is not None,\n'
+            '        "changed_place_ids": [],'
+        ),
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+
 ]
 
 
@@ -586,6 +693,7 @@ def _copy_repo(dest: Path) -> None:
         "web",
         "scripts",
         "deploy",
+        ".github",
         "pyproject.toml",
         ".env.example",
         "docker-compose.yml",
