@@ -209,6 +209,28 @@ MUTANTS: list[Mutant] = [
         new="                    place.visit_minutes",
         test_target="tests/test_user_lists_a3.py",
     ),
+    Mutant(
+        name="admin:skip_token_check",
+        rel_path="app/api/admin.py",
+        old=(
+            "    if not expected or not supplied or not hmac.compare_digest(supplied, expected):"
+        ),
+        new="    if False:",
+        test_target="tests/test_data_api_a4.py",
+    ),
+    Mutant(
+        name="risk:override_level_zero_ignored",
+        rel_path="app/risk/scoring.py",
+        old=(
+            '    overrides = [\n        hazard\n        for hazard in hazards\n'
+            '        if hazard.source == "override"'
+        ),
+        new=(
+            "    overrides = []\n    _unused = [\n        hazard\n"
+            "        for hazard in hazards\n        if False"
+        ),
+        test_target="tests/test_data_api_a4.py",
+    ),
 ]
 
 

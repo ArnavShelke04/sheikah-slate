@@ -23,7 +23,9 @@ def write_hazard_states(session: Session, hazards: list[Hazard]) -> None:
     """Rewrite hazard_state on every poll."""
     session.query(HazardState).delete()
     for hazard in hazards:
-        if hazard.level <= 0 or hazard.valid_to <= hazard.valid_from:
+        if (
+            hazard.level <= 0 and hazard.source != "override"
+        ) or hazard.valid_to <= hazard.valid_from:
             continue
         session.add(
             HazardState(
