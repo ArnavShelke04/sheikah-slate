@@ -115,6 +115,10 @@ class Itinerary(Base):
     pace: Mapped[str] = mapped_column(String, default="normal")
     version: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[str] = mapped_column(String, default="active")
+    not_included: Mapped[str | None] = mapped_column(Text)  # JSON list
+    routing_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    routing_provider: Mapped[str] = mapped_column(String, default="estimated")
+    routing_metadata: Mapped[str | None] = mapped_column(Text)  # JSON legs, notices, request config
 
 
 class ItineraryStop(Base):
@@ -128,6 +132,11 @@ class ItineraryStop(Base):
     arrive_ts: Mapped[datetime] = mapped_column(DateTime)
     depart_ts: Mapped[datetime] = mapped_column(DateTime)
     frozen: Mapped[bool] = mapped_column(Boolean, default=False)
+    day_index: Mapped[int] = mapped_column(Integer, default=0)
+    leg_geometry: Mapped[str | None] = mapped_column(Text)
+    leg_seconds: Mapped[float | None] = mapped_column(Float)
+    leg_meters: Mapped[float | None] = mapped_column(Float)
+    leg_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class HttpCache(Base):

@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     admin_token: str | None = None
 
     valhalla_url: str = "http://valhalla:8002"
+    routing_provider: str = "estimated"
+    replan_debounce_seconds: int = 30
+    replan_min_interval_seconds: int = 300
+    solver_time_limit_seconds: float = 5.0
     opentripmap_key: str | None = None
     openweather_key: str | None = None
     # Public Overpass mirrors are volatile; keep the instance configurable.

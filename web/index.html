@@ -3,27 +3,114 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tourism Routing System</title>
-  <style>
-    body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
-    main { max-width: 42rem; margin: 12vh auto; padding: 0 1.5rem; }
-    h1 { font-size: 1.6rem; margin-bottom: .25rem; }
-    p { color: #94a3b8; }
-    code { background: #1e293b; padding: .15rem .4rem; border-radius: 4px; }
-    footer { position: fixed; bottom: 0; width: 100%; padding: .75rem 1.5rem; font-size: .75rem;
-             color: #64748b; border-top: 1px solid #1e293b; background: #0f172a; }
-  </style>
+  <title>Sheikah Slate · Tourism Routing System</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <main>
-    <h1>Tourism Routing System</h1>
-    <p>Scaffold running. Risk map and itinerary planner arrive in later milestones.</p>
-    <p>API docs: <a href="/docs" style="color:#38bdf8">/docs</a> · Health: <code>/health</code></p>
+  <header class="topbar">
+    <div>
+      <h1>Sheikah Slate</h1>
+      <p class="subtitle">Weather- and disaster-aware hill itineraries</p>
+    </div>
+    <button id="history-toggle" type="button" aria-expanded="false" aria-controls="history-drawer">History</button>
+  </header>
+
+  <main class="layout">
+    <aside class="panel trip-panel" aria-label="Trip planner">
+      <form id="trip-form">
+        <h2>Plan a trip</h2>
+        <label for="base-search">Base place</label>
+        <input id="base-search" name="base-search" type="search" placeholder="Dehradun, Mussoorie…" autocomplete="off">
+        <ul id="geocode-results" class="results" role="listbox" aria-label="Place search results"></ul>
+        <div class="grid-2">
+          <div>
+            <label for="base-lat">Latitude</label>
+            <input id="base-lat" name="base-lat" type="number" step="0.0001" value="30.3165" required>
+          </div>
+          <div>
+            <label for="base-lon">Longitude</label>
+            <input id="base-lon" name="base-lon" type="number" step="0.0001" value="78.0322" required>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label for="start-ts">Start</label>
+            <input id="start-ts" name="start-ts" type="datetime-local" value="2026-12-21T09:00" required>
+          </div>
+          <div>
+            <label for="end-ts">End</label>
+            <input id="end-ts" name="end-ts" type="datetime-local" value="2026-12-23T19:00" required>
+          </div>
+        </div>
+        <fieldset>
+          <legend>Interests</legend>
+          <div class="checks">
+            <label><input type="checkbox" name="interest" value="viewpoint" checked> Viewpoints</label>
+            <label><input type="checkbox" name="interest" value="museum"> Museums</label>
+            <label><input type="checkbox" name="interest" value="temple"> Temples</label>
+            <label><input type="checkbox" name="interest" value="fort"> Forts</label>
+            <label><input type="checkbox" name="interest" value="nature_reserve"> Nature</label>
+            <label><input type="checkbox" name="interest" value="waterfall"> Waterfalls</label>
+          </div>
+        </fieldset>
+        <div class="grid-2">
+          <div>
+            <label for="pace">Pace</label>
+            <select id="pace" name="pace">
+              <option value="relaxed">Relaxed</option>
+              <option value="normal" selected>Normal</option>
+              <option value="packed">Packed</option>
+            </select>
+          </div>
+          <div>
+            <label for="max-drive">Max daily drive (min)</label>
+            <input id="max-drive" name="max-drive" type="number" min="15" step="15" value="480">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label for="daily-start">Day starts</label>
+            <input id="daily-start" name="daily-start" type="time" value="09:00">
+          </div>
+          <div>
+            <label for="daily-end">Day ends</label>
+            <input id="daily-end" name="daily-end" type="time" value="19:00">
+          </div>
+        </div>
+        <button id="plan-button" class="primary" type="submit">Plan trip</button>
+        <p id="form-status" class="status-text" role="status" aria-live="polite"></p>
+      </form>
+      <section id="plan-summary" class="plan-summary" aria-live="polite"></section>
+      <div id="live-banner" class="banner" role="status" aria-live="assertive" hidden></div>
+      <section id="change-highlights" class="change-highlights" aria-live="polite"></section>
+      <section id="itinerary-list" class="itinerary-list" aria-label="Day-by-day plan"></section>
+      <section id="not-included" class="not-included" aria-label="Places not included"></section>
+    </aside>
+
+    <section class="map-wrap" aria-label="Risk and route map">
+      <div id="map" role="application" aria-label="Interactive map of districts, routes and stops"></div>
+      <div id="map-fallback" class="map-fallback" hidden>Map tiles are unavailable offline; the itinerary list still works.</div>
+    </section>
+
+    <aside id="history-drawer" class="panel history-drawer" aria-label="Plan history" hidden>
+      <div class="drawer-head">
+        <h2>Why did my plan change?</h2>
+        <button id="history-close" type="button">Close</button>
+      </div>
+      <ol id="history-list" class="history-list"></ol>
+    </aside>
   </main>
+
   <footer>
-    Map data © OpenStreetMap contributors (ODbL) · Weather data by Open-Meteo.com ·
-    Alerts mirrored from NDMA SACHET; not an official warning channel.
+    Map data © OpenStreetMap contributors (ODbL) · 
+    <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> ·
+    Alerts mirrored from NDMA SACHET; not an official warning channel.<br>
     Risk estimates are advisory and not a road-closure status.
   </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/risk.js" onerror="void 0"></script>
+  <script src="/static/app.js"></script>
 </body>
 </html>

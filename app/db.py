@@ -42,7 +42,37 @@ def get_session_factory() -> sessionmaker[Session]:
 def init_db() -> None:
     from app import models  # noqa: F401  (register tables)
 
-    models.Base.metadata.create_all(get_engine())
+    engine = get_engine()
+    models.Base.metadata.create_all(engine)
+    _migrate_additive_columns(engine)
+
+
+def _migrate_additive_columns(engine: Engine) -> None:
+    """Add B's nullable itinerary columns to existing SQLite databases."""
+    from sqlalchemy import inspect, text
+
+    additions = {
+        "itinerary": {
+            "not_included": "TEXT",
+            "routing_estimated": "BOOLEAN DEFAULT 0",
+            "routing_provider": "VARCHAR DEFAULT 'estimated'",
+            "routing_metadata": "TEXT",
+        },
+        "itinerary_stop": {
+            "day_index": "INTEGER DEFAULT 0",
+            "leg_geometry": "TEXT",
+            "leg_seconds": "FLOAT",
+            "leg_meters": "FLOAT",
+            "leg_estimated": "BOOLEAN DEFAULT 0",
+        },
+    }
+    inspector = inspect(engine)
+    with engine.begin() as connection:
+        for table, columns in additions.items():
+            existing = {col["name"] for col in inspector.get_columns(table)}
+            for name, ddl in columns.items():
+                if name not in existing:
+                    connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
 
 
 def session_scope() -> Iterator[Session]:

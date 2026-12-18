@@ -81,13 +81,23 @@ class PoiProvider(Protocol):
     ) -> list[Poi]: ...
 
 
+class NoSafeRouteError(RuntimeError):
+    """Raised when a route cannot be found without crossing an avoid polygon."""
+
+
 class RoutingProvider(Protocol):
+    estimated: bool
+
     async def matrix(
         self, points: list[tuple[float, float]], avoid_polygons: list[str] | None = None
-    ) -> list[list[float]]: ...
+    ) -> list[list[float]]:
+        """Travel seconds; cells crossing avoid_polygons are math.inf."""
+        ...
 
     async def route(
         self,
         points: list[tuple[float, float]],
         avoid_polygons: list[str] | None = None,
-    ) -> list[RouteLeg]: ...
+    ) -> list[RouteLeg]:
+        """Route legs; raise NoSafeRouteError if a leg crosses avoid_polygons."""
+        ...

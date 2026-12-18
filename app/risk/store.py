@@ -252,16 +252,15 @@ class RiskEngine:
             len(changes),
         )
 
-        event: RiskChanged | None = None
+        changed: list[int] = []
+        reasons: dict[int, list[str]] = {}
         if places and eval_times:
             changed, reasons = changed_place_ids(
                 old, hazards, list(places), eval_times, self.rules
             )
-            if changed:
-                event = RiskChanged(place_ids=changed, reasons=reasons)
-                self.event_bus.publish(event)
-                log.info(
-                    "Published RiskChanged for places %s",
-                    changed,
-                )
+        event: RiskChanged | None = None
+        if changed or changes:
+            event = RiskChanged(place_ids=changed, reasons=reasons)
+            self.event_bus.publish(event)
+            log.info("Published RiskChanged for places %s", changed)
         return event

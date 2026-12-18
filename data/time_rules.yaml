@@ -1,0 +1,41 @@
+# Time-of-day planning rules (B track). Times are naive local (India) times.
+sunset_keywords: [sunset point, sunset]
+sunrise_keywords: [sunrise point, sunrise]
+sunset_start_before_minutes: 60
+sunset_start_after_minutes: 10
+sunrise_start_before_minutes: 15
+sunrise_start_after_minutes: 45
+outdoor_categories:
+  - viewpoint
+  - peak
+  - waterfall
+  - park
+  - nature_reserve
+  - beach
+  - cave_entrance
+  - trek_start
+outdoor_end_after_sunset_minutes: 15
+indoor_categories:
+  - museum
+  - gallery
+  - fort
+  - temple
+  - historic
+pace:
+  relaxed:
+    visit_factor: 1.5
+    buffer_minutes: 20
+  normal:
+    visit_factor: 1.0
+    buffer_minutes: 10
+  packed:
+    visit_factor: 1.0
+    buffer_minutes: 0
+lunch:
+  enabled: true
+  duration_minutes: 60
+  earliest_start_minutes: 720   # 12:00
+  latest_start_minutes: 840     # 14:00
+daily_window:
+  start: "09:00"
+  end: "19:00"

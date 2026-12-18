@@ -4,6 +4,89 @@ Decisions and deviations from the build plan, newest first. When a requirement i
 or an API response differs from the plan, record it here and pick the simplest option that
 keeps the demo working.
 
+## B track (Dec 18, 2026)
+
+B1-B9 implemented without commits (working tree only), per the task split.
+
+- **SHARED changes:**
+  - `app/models.py`: additive nullable columns on `itinerary` (`not_included`,
+    `routing_estimated`, `routing_provider`, `routing_metadata`) and
+    `itinerary_stop` (`day_index`, `leg_geometry`, `leg_seconds`, `leg_meters`,
+    `leg_estimated`). No new tables so frozen model tests still pass.
+  - `app/db.py`: `init_db()` calls `_migrate_additive_columns(engine)` after
+    `create_all`, adding missing SQLite columns automatically.
+  - `app/risk/store.py`: `RiskEngine.apply_poll` publishes `RiskChanged` when
+    hazards changed even if `changed_place_ids` is empty (hazard diff with no
+    mapped place yet).
+  - `app/providers/base.py`: `RoutingProvider` protocol + `NoSafeRouteError`.
+  - `app/config.py`: `routing_provider` (`estimated` default/`valhalla`),
+    `replan_debounce_seconds=30`, `replan_min_interval_seconds=300`,
+    `solver_time_limit_seconds=5.0`.
+  - `app/api/__init__.py`: includes itinerary and stream routers and starts/stops
+    the replanner worker via `on_event` startup/shutdown (FastAPI emits a
+    deprecation warning; kept because `app/main.py` is A-owned and uses
+    lifespan).
+  - `pyproject.toml` / `uv.lock`: added `astral>=3.2` for sunrise/sunset.
+  - `web/index.html` (B-owned but tracked): replaced stub with traveler UI shell;
+    title keeps `Tourism Routing System` for frozen health test.
+  - `README.md`: B9 demo script and milestone statuses.
+- **Decisions / deviations:**
+  - Estimated routing is offline: haversine × 1.4 at 30 km/h; avoid polygons
+    make matrix cells `math.inf` and `route()` raises `NoSafeRouteError`.
+    `build_routing_provider()` defaults to `estimated`; `valhalla` raises an
+    informative error until A's provider exists.
+  - Candidate filtering uses required arrival-time windows, opening hours from
+    `opening_hours` (comma-separated ranges; malformed chunks fall back to
+    09:00-18:00), level 2 caution allowed in ranking with 0.5 status factor but
+    the optimizer must keep the whole visit out of caution/hazard windows.
+    Top 50 with deterministic id tie-break. Legacy `select_candidates(places,
+    limit=3)` score-only mode preserved for frozen test.
+  - Time rules live in `data/time_rules.yaml`; astral is converted to naive
+    local (India) datetimes. Outdoor stops end by sunset + 15 min; sunrise and
+    sunset keyword rules are intersected with opening hours; lunch is a 60 min
+    forbidden interval startable 12:00-14:00; daily window defaults 09:00-19:00.
+  - OR-Tools uses one vehicle per day with all start/end at base, optional
+    nodes with drop penalty `int(score*1000)`, huge must-visit penalty,
+    time dimension + forbidden intervals for opening/risk/lunch/night. Search
+    strategy is `PARALLEL_CHEAPEST_INSERTION` with guided local search, not
+    `PATH_CHEAPEST_ARC` (that returned an all-dropped plan at ~22 candidates).
+    Deterministic greedy insertion + 2-opt fallback; `validate_plan_safety` also
+    checks inter-stop travel time and the cumulative daily drive bound.
+  - Replanner ladder: swap (same-category open place) -> resequence -> re-solve
+    (previous stops 1.2× drop penalty) -> partial trim -> `no_safe_plan`.
+    `_rung_resolve` splits remaining time into same-day (from last frozen stop)
+    and later-day segments (restarting from original trip base) and maps dates
+    back to outer day indices. Replan uses `drop_multipliers`; frozen stops are
+    completed/current/next-within-45-min. Debounce 30 s / min 300 s unless a
+    stop became newly blocked. Version increments once; audit event records
+    before/after/reason. SSE publishes `plan_updated`, `risk_changed` and
+    `no_safe_plan`.
+  - UI is vanilla JS with Leaflet 1.9.4; SSE via `EventSource` with 10 s polling
+    fallback, history drawer from `/events`, optional `window.SheikahRisk.mount`
+    hook when A's `risk.js` loads. Footer includes required attribution strings.
+  - New tests are all in new `tests/test_*_b.py` files plus `tests/b_support.py`;
+    no existing test/fixture modified. Rule 7/8/9/10/11/12 audit: tests read
+    thresholds from `load_rules()`/`load_time_rules()` and assert key tokens.
+    Remaining gap: `scripts/mutation_check.py` does not exist in the repo (A/B
+    shared tooling not yet added), so rule 11 mutation gate could not be run;
+    `coverage` package is not installed, so 90% branch coverage for
+    `app/risk`/`app/planner` could not be measured (recommend A add both).
+- **Requests for A / integration:**
+  - Implement `/simulate` (mock only, `ADMIN_TOKEN`) and scheduler poller; wire
+    `active_eval_times(session)` into the risk poller path.
+  - Add Valhalla `RoutingProvider` and `ROUTING_PROVIDER=valhalla` switching.
+  - Provide `data/seed/places_demo.json` or switch `scripts/seed_demo_b.py` to
+    union with A's seed; implement `/geocode`, `/places`, `/risk/districts`,
+    `/risk/events` (B UI calls `/geocode`, `/itineraries`, and optionally
+    `window.SheikahRisk.mount`).
+  - Add `scripts/mutation_check.py` with B mutants, `coverage` dev dependency,
+    and frozen-tests CI guard. Keep `/itineraries/...` and `/static` mounting.
+  - Shared file touches above (models/db/store/base/config/api router) need
+    review/merge; `app/api/__init__.py` `on_event` deprecation can move to
+    lifespan when `app/main.py` is touched.
+  - Run integration rehearsal on deployed instance (Valhalla/estimated choice,
+    demo script with real `/simulate`).
+
 ## M2 risk engine (Dec 17, 2026)
 
 - District polygons: `data/districts/india_demo_states.geojson` has the 25 districts

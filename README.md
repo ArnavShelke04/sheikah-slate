@@ -74,10 +74,10 @@ replays fixtures instead of calling live services.
 | M1 Providers | done |
 | M2 Risk engine | done |
 | M3 Places | next |
-| M4 Routing | pending |
-| M5 Planner | pending |
-| M6 Replanner | pending |
-| M7 UI | pending |
+| M4 Routing | B estimated router done; Valhalla (A) pending |
+| M5 Planner | B track done; candidate API integration (A) pending |
+| M6 Replanner | B track done; `/simulate` and scheduler (A) pending |
+| M7 UI | B traveler UI done; risk layer/demo panel (A) pending |
 | M8 Deploy | pending |
 | M9 Hardening | pending |
 
@@ -86,3 +86,55 @@ replays fixtures instead of calling live services.
 Map data © OpenStreetMap contributors (ODbL). Weather data by Open-Meteo.com.
 Alerts mirrored from NDMA SACHET; not an official warning channel. Risk estimates are
 advisory and not a road-closure status.
+
+## Demo script (B9)
+
+Offline setup with the B demo places (40 places across Uttarakhand and Himachal
+Pradesh, seeded with the district polygons):
+
+```bash
+cp .env.example .env        # optional; defaults work offline
+uv run python scripts/seed_demo_b.py
+uv run uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000/ and keep the browser on the map.
+
+1. **Plan a trip.** Search a base such as `Dehradun, Mussoorie` and pick it from
+   the suggestions (if A's `/geocode` is not wired, type the base name and use
+   the seeded places). Set start/end datetimes, interests, pace and must-visit
+   stops, then press **Plan trip**. The map shows numbered stops and route
+   lines; the side list groups stops by day with status chips (`open`,
+   `caution`, `blocked`) and lists skipped places under "Not included".
+   The trip is saved as version 1.
+2. **Fire an alert.** In mock mode use A's "Fire alert" demo panel, or call
+   `POST /simulate` with a district containing a remaining stop:
+   ```bash
+   curl -X POST http://localhost:8000/simulate \
+     -H "Content-Type: application/json" \
+     -H "X-Admin-Token: ${ADMIN_TOKEN:-}" \
+     -d '{"district":"Dehradun","hazard":"landslide","level":3,"valid_from":"2026-12-21T09:00:00","valid_to":"2026-12-21T19:00:00"}'
+   ```
+   (A owns `/simulate` and the scheduler; until they are wired, force the same
+   repair ladder with `curl -X POST http://localhost:8000/itineraries/1/replan`.)
+3. **Watch the plan change.** The UI receives SSE `plan_updated` (or polls
+   `GET /itineraries/{id}` every 10 s as a fallback), shows the update banner,
+   highlights changed/added stops, increments the version and replaces or drops
+   blocked stops. A `risk_changed` event flashes the risk strip; if nothing
+   safe remains, a `no_safe_plan` event shows the reason and the affected stop
+   in "Not included". Completed/current/next-45-minute stops stay frozen.
+4. **Open the history.** Click **History** in the top bar to open the drawer.
+   It loads `GET /itineraries/{id}/events` and lists each audit entry
+   (initial plan, replans, progress reports) with before/after stop ids and the
+   replan reason. Close the drawer to return to the map.
+
+Verify the same flow from the API if needed:
+
+```bash
+curl -s http://localhost:8000/itineraries/1 | uv run python -m json.tool
+curl -s http://localhost:8000/itineraries/1/events | uv run python -m json.tool
+```
+
+The estimated router is used by default (`ROUTING_PROVIDER=estimated`: haversine
+straight-line distance × 1.4 at 30 km/h, every leg flagged `estimated`). Valhalla
+replaces it once A sets `ROUTING_PROVIDER=valhalla` and the provider exists.
