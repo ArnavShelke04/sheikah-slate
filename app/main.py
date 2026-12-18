@@ -35,11 +35,12 @@ async def lifespan(app: FastAPI):
     index = get_district_index()
     with session_factory() as session:
         store_districts(session, index)
-        seed_path = DATA_DIR / "seed" / "places_seed.json"
+        seed_path = DATA_DIR / "seed" / "places_2026-12-18.json"
         if seed_path.exists() and session.query(Place).count() == 0:
             from app.api.places import seed_places_from_file
 
-            seed_places_from_file(session, seed_path)
+            added = seed_places_from_file(session, seed_path)
+            log.info("Loaded %d seed places from %s", added, seed_path)
         hysteresis = Hysteresis.load_from_session(session)
 
     providers = build_providers(settings)

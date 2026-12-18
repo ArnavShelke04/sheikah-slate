@@ -13,9 +13,10 @@ A0-A8 implemented on branch `a/person-a` (A9 OpenTripMap skipped per team decisi
 - **A1 Scheduler (`app/jobs.py`, `app/main.py`):**
   - Lifespan starts `AsyncIOScheduler` interval jobs (`poll_alerts`, `poll_weather`), stores district polygons, and initializes `RiskEngine` with persisted hysteresis.
   - Added `POLL_ON_STARTUP` (`false` default so offline `TestClient` tests like `test_health.py` stay network-free; `true` in `.env.example` and `docker-compose.yml`).
-- **A2 Seed places (`scripts/seed_region.py`, `data/seed/places_seed.json`, `app/api/places.py`):**
+- **A2 Seed places (`scripts/seed_region.py`, `data/seed/places_2026-12-18.json`, `app/api/places.py`):**
   - Implemented Overpass tile-by-tile seeding (2 s gap), 50 m name deduplication, tag scoring, elevation parsing, and `09:00-18:00` opening hours fallback.
-  - Committed deterministic offline seed `data/seed/places_seed.json` (240 places across all 25 districts of Uttarakhand and Himachal Pradesh) and `get_places(session, bbox)` helper.
+  - Replaced the synthetic 240-place `data/seed/places_seed.json` with `data/seed/places_2026-12-18.json` (300 places across all 25 districts of Uttarakhand and Himachal Pradesh). Live Overpass was unreachable from this environment across every public mirror (406/403/timeouts/empty DB), so real OSM POIs were extracted from the official Geofabrik Himachal Pradesh (`northern-zone`) and Uttarakhand (`central-zone`) PBF extracts and passed through the project's Overpass processing pipeline; missing elevations were filled through Open-Meteo. 298 entries keep `source="osm"` with original `node/...` or `way/...` ids and 2 hand-added real places are marked `source="user"` (`osm_id=null`). Startup auto-seed logs the loaded filename and count. Re-run `scripts/seed_region.py --live` in a networked environment to refresh directly from Overpass.
+  - Added `get_places(session, bbox)` helper.
 - **A3 User lists (`app/api/user_lists.py`):**
   - Added additive `visit_minutes` column on `user_list_item` (no new tables so frozen `test_models.py` passes), `POST /user-lists`, `GET /user-lists`, `POST /user-lists/{id}/items`, CSV/JSON import, and priority scoring boost wired into `app/planner/service.py`.
 - **A4 Data & risk API (`app/api/places.py`, `app/api/risk.py`, `app/api/admin.py`):**

@@ -32,7 +32,7 @@ from app.risk.districts import DistrictIndex, load_districts, norm_name  # noqa:
 from app.risk.rules import RiskRules, load_rules  # noqa: E402
 
 SEED_DIR = DATA_DIR / "seed"
-SEED_FILE = SEED_DIR / "places_seed.json"
+SEED_FILE = SEED_DIR / "places_2026-12-18.json"
 DEFAULT_HOURS = "09:00-18:00"
 OVERPASS_TILE_GAP_SECONDS = 2.0
 DEDUPE_RADIUS_METERS = 50.0

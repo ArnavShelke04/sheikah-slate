@@ -438,6 +438,27 @@ MUTANTS: list[Mutant] = [
         new="  -e build_tar=False \\",
         test_target="tests/test_valhalla_deploy_a2.py",
     ),
+    Mutant(
+        name="seed_file:point_to_old_synthetic_file",
+        rel_path="scripts/seed_region.py",
+        old='SEED_FILE = SEED_DIR / "places_2026-12-18.json"',
+        new='SEED_FILE = SEED_DIR / "places_seed.json"',
+        test_target="tests/test_seed_dated_a2.py",
+    ),
+    Mutant(
+        name="main:auto_seed_old_synthetic_file",
+        rel_path="app/main.py",
+        old='        seed_path = DATA_DIR / "seed" / "places_2026-12-18.json"',
+        new='        seed_path = DATA_DIR / "seed" / "places_seed.json"',
+        test_target="tests/test_seed_dated_a2.py",
+    ),
+    Mutant(
+        name="main:auto_seed_wrong_log_count",
+        rel_path="app/main.py",
+        old='            log.info("Loaded %d seed places from %s", added, seed_path)',
+        new='            log.info("Loaded %d seed places from %s", 0, seed_path)',
+        test_target="tests/test_seed_dated_a2.py",
+    ),
 ]
 
 
