@@ -682,6 +682,21 @@ MUTANTS: list[Mutant] = [
         test_target="tests/test_deploy_strict_a2.py",
     ),
 
+    Mutant(
+        name="api_lifespan:skip_replanner_start",
+        rel_path="app/api/__init__.py",
+        old="    await start_default_replanner()",
+        new="    pass",
+        test_target="tests/test_replanner_worker_b.py",
+    ),
+    Mutant(
+        name="api_lifespan:skip_replanner_stop",
+        rel_path="app/api/__init__.py",
+        old="        await stop_default_replanner()",
+        new="        pass",
+        test_target="tests/test_replanner_worker_b.py",
+    ),
+
 ]
 
 
