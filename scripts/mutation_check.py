@@ -94,8 +94,8 @@ MUTANTS: list[Mutant] = [
     Mutant(
         name="risk_scoring:risk_at_closed_end",
         rel_path="app/risk/scoring.py",
-        old="        and hazard.valid_from <= t < hazard.valid_to",
-        new="        and hazard.valid_from <= t <= hazard.valid_to",
+        old="        if hazard.level > 0\n        and hazard.valid_from <= t < hazard.valid_to",
+        new="        if hazard.level > 0\n        and hazard.valid_from <= t <= hazard.valid_to",
         test_target="tests/test_existing_a.py",
     ),
     Mutant(
