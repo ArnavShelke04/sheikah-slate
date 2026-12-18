@@ -59,6 +59,7 @@ class UserListItem(Base):
     list_id: Mapped[int] = mapped_column(ForeignKey("user_list.id"), index=True)
     place_id: Mapped[int] = mapped_column(ForeignKey("place.id"))
     priority: Mapped[int] = mapped_column(Integer, default=0)
+    visit_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class AlertRaw(Base):

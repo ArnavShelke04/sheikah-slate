@@ -69,6 +69,9 @@ def _migrate_additive_columns(engine: Engine) -> None:
             "pending_status": "VARCHAR",
             "pending_count": "INTEGER DEFAULT 0",
         },
+        "user_list_item": {
+            "visit_minutes": "INTEGER",
+        },
     }
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())

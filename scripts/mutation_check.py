@@ -192,6 +192,23 @@ MUTANTS: list[Mutant] = [
         new="        if False:\n            await sleep_fn(OVERPASS_TILE_GAP_SECONDS)",
         test_target="tests/test_seed_a2.py",
     ),
+    Mutant(
+        name="user_lists:skip_score_boost",
+        rel_path="app/api/user_lists.py",
+        old="    return round(float(base_score or 0.0) * (1.5 + 0.25 * max(0, priority)) + 2.0, 4)",
+        new="    return float(base_score or 0.0)",
+        test_target="tests/test_user_lists_a3.py",
+    ),
+    Mutant(
+        name="user_lists:drop_visit_minutes_override",
+        rel_path="app/api/user_lists.py",
+        old=(
+            "                    visit_override if visit_override is not None"
+            " else place.visit_minutes"
+        ),
+        new="                    place.visit_minutes",
+        test_target="tests/test_user_lists_a3.py",
+    ),
 ]
 
 
