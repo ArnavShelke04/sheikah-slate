@@ -175,6 +175,23 @@ MUTANTS: list[Mutant] = [
         new="                    pending_status=None,",
         test_target="tests/test_hysteresis_persist_a5.py",
     ),
+    Mutant(
+        name="seed:disable_50m_dedupe",
+        rel_path="scripts/seed_region.py",
+        old=(
+            "            if _haversine_meters(existing.lat, existing.lon, poi.lat, poi.lon)"
+            " <= radius_m:"
+        ),
+        new="            if False:",
+        test_target="tests/test_seed_a2.py",
+    ),
+    Mutant(
+        name="seed:skip_two_second_tile_gap",
+        rel_path="scripts/seed_region.py",
+        old="        if idx > 0:\n            await sleep_fn(OVERPASS_TILE_GAP_SECONDS)",
+        new="        if False:\n            await sleep_fn(OVERPASS_TILE_GAP_SECONDS)",
+        test_target="tests/test_seed_a2.py",
+    ),
 ]
 
 
