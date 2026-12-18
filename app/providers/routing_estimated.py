@@ -146,7 +146,11 @@ def build_routing_provider(settings: Settings | None = None):
             from app.providers.routing_valhalla import ValhallaRoutingProvider
         except ImportError as exc:  # A's provider is not merged yet
             raise RuntimeError("Valhalla routing provider is not available") from exc
-        return ValhallaRoutingProvider(settings.valhalla_url)
+        return ValhallaRoutingProvider(
+            settings.valhalla_url,
+            settings=settings,
+            unhealthy_cooldown_seconds=30.0,
+        )
     raise ValueError(f"unknown ROUTING_PROVIDER: {name}")
 
 

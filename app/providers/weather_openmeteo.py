@@ -9,6 +9,7 @@ from app.timeutil import parse_ts
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ELEVATION_URL = "https://api.open-meteo.com/v1/elevation"
 GRID_DEG = 0.25
+BATCH_SIZE = 50
 HOURLY_PARAMS = [
     "precipitation",
     "snowfall",
@@ -49,23 +50,27 @@ class OpenMeteoWeatherProvider:
             return [parse_forecast_block(block, lat, lon) for lat, lon in cells]
 
         assert self.http is not None
-        params = {
-            "latitude": ",".join(f"{lat}" for lat, _ in cells),
-            "longitude": ",".join(f"{lon}" for _, lon in cells),
-            "hourly": ",".join(HOURLY_PARAMS),
-            "forecast_days": self.settings.open_meteo_forecast_days,
-            "timezone": "GMT",
-        }
-        payload = await self.http.get_json(FORECAST_URL, params=params, cache_ttl=600)
-        blocks = payload if isinstance(payload, list) else [payload]
-        if len(blocks) != len(cells):
-            raise ProviderError(
-                f"open-meteo returned {len(blocks)} blocks for {len(cells)} grid cells"
+        points_out: list[ForecastPoint] = []
+        for offset in range(0, len(cells), BATCH_SIZE):
+            batch = cells[offset : offset + BATCH_SIZE]
+            params = {
+                "latitude": ",".join(f"{lat}" for lat, _ in batch),
+                "longitude": ",".join(f"{lon}" for _, lon in batch),
+                "hourly": ",".join(HOURLY_PARAMS),
+                "forecast_days": self.settings.open_meteo_forecast_days,
+                "timezone": "GMT",
+            }
+            payload = await self.http.get_json(FORECAST_URL, params=params, cache_ttl=600)
+            blocks = payload if isinstance(payload, list) else [payload]
+            if len(blocks) != len(batch):
+                raise ProviderError(
+                    f"open-meteo returned {len(blocks)} blocks for {len(batch)} grid cells"
+                )
+            points_out.extend(
+                parse_forecast_block(block, lat, lon)
+                for (lat, lon), block in zip(batch, blocks, strict=True)
             )
-        return [
-            parse_forecast_block(block, lat, lon)
-            for (lat, lon), block in zip(cells, blocks, strict=True)
-        ]
+        return points_out
 
     async def fetch_elevation(self, points: list[tuple[float, float]]) -> list[float]:
         if not points:
@@ -77,16 +82,23 @@ class OpenMeteoWeatherProvider:
             values = [float(elevation)] * len(unique)
         else:
             assert self.http is not None
-            params = {
-                "latitude": ",".join(f"{lat}" for lat, _ in unique),
-                "longitude": ",".join(f"{lon}" for _, lon in unique),
-            }
-            payload = await self.http.get_json(ELEVATION_URL, params=params, cache_ttl=86400)
-            values = [float(v) for v in payload.get("elevation") or []]
-            if len(values) != len(unique):
-                raise ProviderError(
-                    f"open-meteo elevation returned {len(values)} values for {len(unique)} points"
+            values = []
+            for offset in range(0, len(unique), BATCH_SIZE):
+                batch = unique[offset : offset + BATCH_SIZE]
+                params = {
+                    "latitude": ",".join(f"{lat}" for lat, _ in batch),
+                    "longitude": ",".join(f"{lon}" for _, lon in batch),
+                }
+                payload = await self.http.get_json(
+                    ELEVATION_URL, params=params, cache_ttl=86400
                 )
+                batch_values = [float(v) for v in payload.get("elevation") or []]
+                if len(batch_values) != len(batch):
+                    raise ProviderError(
+                        f"open-meteo elevation returned {len(batch_values)} values "
+                        f"for {len(batch)} points"
+                    )
+                values.extend(batch_values)
         lookup = dict(zip(unique, values, strict=True))
         return [lookup[key] for key in keys]
 

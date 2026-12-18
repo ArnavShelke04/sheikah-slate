@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     opentripmap_key: str | None = None
     openweather_key: str | None = None
     # Public Overpass mirrors are volatile; keep the instance configurable.
-    overpass_url: str = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
     open_meteo_forecast_days: int = 7
 
     freeze_minutes: int = 45

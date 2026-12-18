@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.schemas import (
@@ -39,7 +39,10 @@ def get_db():
         session.close()
 
 
-def get_routing() -> RoutingProvider:
+def get_routing(request: Request) -> RoutingProvider:
+    shared = getattr(request.app.state, "routing", None)
+    if shared is not None:
+        return shared
     return build_routing_provider()
 
 

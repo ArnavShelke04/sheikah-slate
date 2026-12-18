@@ -10,11 +10,13 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import api_router
-from app.config import BASE_DIR, get_settings
+from app.config import BASE_DIR, DATA_DIR, get_settings
 from app.db import get_session_factory, init_db
 from app.events import bus
 from app.jobs import RiskPoller
+from app.models import Place
 from app.providers import build_providers
+from app.providers.routing_estimated import build_routing_provider
 from app.risk.districts import get_district_index, store_districts
 from app.risk.rules import load_rules
 from app.risk.store import Hysteresis, RiskEngine
@@ -33,9 +35,15 @@ async def lifespan(app: FastAPI):
     index = get_district_index()
     with session_factory() as session:
         store_districts(session, index)
+        seed_path = DATA_DIR / "seed" / "places_seed.json"
+        if seed_path.exists() and session.query(Place).count() == 0:
+            from app.api.places import seed_places_from_file
+
+            seed_places_from_file(session, seed_path)
         hysteresis = Hysteresis.load_from_session(session)
 
     providers = build_providers(settings)
+    routing = build_routing_provider(settings)
     risk_engine = RiskEngine(
         index, load_rules(), event_bus=bus, hysteresis=hysteresis
     )
@@ -58,6 +66,7 @@ async def lifespan(app: FastAPI):
     scheduler.start()
 
     app.state.providers = providers
+    app.state.routing = routing
     app.state.risk_engine = risk_engine
     app.state.poller = poller
     app.state.scheduler = scheduler
@@ -80,6 +89,9 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         scheduler.shutdown(wait=False)
+        aclose_routing = getattr(routing, "aclose", None)
+        if callable(aclose_routing):
+            await aclose_routing()
         await providers.aclose()
 
 

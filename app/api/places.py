@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import math
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -12,6 +15,7 @@ from app.config import get_settings
 from app.db import get_session_factory
 from app.models import Place
 from app.providers import build_providers
+from app.risk.districts import get_district_index, norm_name, store_districts
 from app.risk.rules import load_rules
 from app.risk.scoring import risk_at
 from app.risk.store import load_hazard_states
@@ -76,6 +80,60 @@ def get_places(
     if min_score is not None:
         query = query.filter(Place.base_score >= float(min_score))
     return query.all()
+
+
+def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    earth_m = 6_371_008.8
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * earth_m * math.asin(min(1.0, math.sqrt(a)))
+
+
+def seed_places_from_file(session: Session, path: Path, *, dedupe_radius_m: float = 50.0) -> int:
+    """Load district polygons and seed places from a JSON file idempotently."""
+    store_districts(session, get_district_index())
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(payload, list) or not payload:
+        raise ValueError("seed file must contain a non-empty list")
+
+    existing = session.query(Place).all()
+    added = 0
+    for entry in payload:
+        lat, lon = float(entry["lat"]), float(entry["lon"])
+        matched = next(
+            (
+                p
+                for p in existing
+                if (entry.get("osm_id") and p.osm_id == entry.get("osm_id"))
+                or (
+                    norm_name(p.name) == norm_name(entry["name"])
+                    and _haversine_meters(p.lat, p.lon, lat, lon) <= dedupe_radius_m
+                )
+            ),
+            None,
+        )
+        if matched is not None:
+            continue
+        place = Place(
+            source=str(entry.get("source", "osm")),
+            osm_id=entry.get("osm_id"),
+            name=str(entry["name"]),
+            category=str(entry.get("category", "attraction")),
+            lat=lat,
+            lon=lon,
+            district_code=str(entry["district_code"]),
+            elevation_m=entry.get("elevation_m"),
+            opening_hours=entry.get("opening_hours") or "09:00-18:00",
+            visit_minutes=int(entry.get("visit_minutes", 60)),
+            base_score=float(entry.get("base_score", 5.0)),
+        )
+        session.add(place)
+        existing.append(place)
+        added += 1
+    session.commit()
+    return added
 
 
 @router.get("/places", response_model=list[PlaceOut])
