@@ -1,0 +1,22 @@
+# Alternate spellings for districts in data/districts/india_demo_states.geojson.
+# Matching normalises case, punctuation and "&"; these cover name variations the
+# normaliser cannot join (for example "Rudraprayag" vs stored "Rudra Prayag").
+aliases:
+  - lgd_code: "20"
+    aliases: [Kulu]
+  - lgd_code: "21"
+    aliases: [Lahaul and Spiti, Lahaul & Spiti, Lahaul Spiti]
+  - lgd_code: "23"
+    aliases: [Simla]
+  - lgd_code: "49"
+    aliases: [Dehra Dun]
+  - lgd_code: "52"
+    aliases: [Pauri]
+  - lgd_code: "54"
+    aliases: [Rudraprayag]
+  - lgd_code: "55"
+    aliases: [Tehri]
+  - lgd_code: "56"
+    aliases: [Udham Singh Nagar, US Nagar]
+  - lgd_code: "57"
+    aliases: [Uttarkashi]

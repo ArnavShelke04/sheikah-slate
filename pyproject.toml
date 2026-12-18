@@ -1,0 +1,44 @@
+[project]
+name = "tourism-router"
+version = "0.1.0"
+description = "Weather- and disaster-aware tourism routing over OpenStreetMap data"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "apscheduler>=3.10,<4",
+    "astral>=3.2",
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "ortools>=9.11",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "pyproj>=3.6",
+    "pyyaml>=6.0",
+    "shapely>=2.0",
+    "sqlalchemy>=2.0",
+    "sse-starlette>=2.1",
+    "tenacity>=9.0",
+    "uvicorn[standard]>=0.32",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "respx>=0.21",
+    "ruff>=0.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+asyncio_default_fixture_loop_scope = "function"
+# FastAPI's TestClient still imports httpx while upstream moves to httpx2.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`:UserWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

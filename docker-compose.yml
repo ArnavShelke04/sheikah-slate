@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    image: tourism-router:dev
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_PATH: /data/tourism.db
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    # Valhalla and the reverse proxy join this file at milestones M4 and M8.
