@@ -44,6 +44,13 @@ async def lifespan(app: FastAPI):
 
     providers = build_providers(settings)
     routing = build_routing_provider(settings)
+    if getattr(routing, "estimated", False):
+        log.warning(
+            "Routing provider %s is using the estimated fallback instead of Valhalla",
+            routing.__class__.__name__,
+        )
+    else:
+        log.info("Routing provider: %s", routing.__class__.__name__)
     risk_engine = RiskEngine(
         index, load_rules(), event_bus=bus, hysteresis=hysteresis
     )

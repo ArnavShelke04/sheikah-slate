@@ -7,6 +7,7 @@ import json
 import logging
 import math
 import time
+from contextvars import ContextVar
 from datetime import timedelta
 
 import httpx
@@ -141,7 +142,18 @@ class ValhallaRoutingProvider:
         self.unhealthy_cooldown_seconds = unhealthy_cooldown_seconds
         self._unhealthy_until = 0.0
         self._estimated_provider = EstimatedRoutingProvider()
-        self.estimated = False
+        self._estimated_var: ContextVar[bool] = ContextVar(
+            f"valhalla_estimated_{id(self)}", default=False
+        )
+
+    @property
+    def estimated(self) -> bool:
+        """Whether the current request/task fell back to estimated routing."""
+        return self._estimated_var.get()
+
+    @estimated.setter
+    def estimated(self, value: bool) -> None:
+        self._estimated_var.set(bool(value))
 
     async def aclose(self) -> None:
         if self._owns_http and self._http is not None:
@@ -233,6 +245,7 @@ class ValhallaRoutingProvider:
         if not valid:
             return []
         if self._in_cooldown():
+            log.warning("Valhalla in cooldown; using estimated routing fallback")
             self.estimated = True
             return await self._estimated_provider.matrix(valid, avoid_polygons)
         exclude = _valhalla_exclude_polygons(avoid_polygons)
@@ -286,6 +299,7 @@ class ValhallaRoutingProvider:
             return cached
 
         if self._in_cooldown():
+            log.warning("Valhalla in cooldown; trying route fallback")
             return await self._route_fallback(valid, avoid_polygons)
 
         body: dict = {

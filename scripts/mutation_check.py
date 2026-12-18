@@ -396,11 +396,63 @@ MUTANTS: list[Mutant] = [
         new="    app.state.routing = None",
         test_target="tests/test_commit_81ef7bd_a2.py",
     ),
+    Mutant(
+        name="routing_estimated:silence_warning",
+        rel_path="app/providers/routing_estimated.py",
+        old="        log.warning(\n            \"ROUTING_PROVIDER=estimated:",
+        new="        log.debug(\n            \"ROUTING_PROVIDER=estimated:",
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="valhalla:estimated_getter_uses_shared_attr",
+        rel_path="app/providers/routing_valhalla.py",
+        old="        return self._estimated_var.get()",
+        new='        return getattr(self, "_estimated_shared", False)',
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="valhalla:estimated_setter_uses_shared_attr",
+        rel_path="app/providers/routing_valhalla.py",
+        old="        self._estimated_var.set(bool(value))",
+        new="        self._estimated_shared = bool(value)",
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="deploy:env_example_estimated_default",
+        rel_path=".env.example",
+        old="ROUTING_PROVIDER=valhalla",
+        new="ROUTING_PROVIDER=estimated",
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="deploy:compose_estimated_default",
+        rel_path="docker-compose.yml",
+        old="${ROUTING_PROVIDER:-valhalla}",
+        new="${ROUTING_PROVIDER:-estimated}",
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="deploy:tiles_script_skips_tar_build",
+        rel_path="scripts/build_valhalla_tiles.sh",
+        old="  -e build_tar=True \\",
+        new="  -e build_tar=False \\",
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
 ]
 
 
 def _copy_repo(dest: Path) -> None:
-    for item in ("app", "tests", "data", "web", "scripts", "pyproject.toml"):
+    for item in (
+        "app",
+        "tests",
+        "data",
+        "web",
+        "scripts",
+        "deploy",
+        "pyproject.toml",
+        ".env.example",
+        "docker-compose.yml",
+    ):
         src = ROOT / item
         if src.is_dir():
             shutil.copytree(src, dest / item)

@@ -9,6 +9,7 @@ obstacles: a matrix cell whose straight segment touches one is ``math.inf`` and
 from __future__ import annotations
 
 import json
+import logging
 import math
 from functools import lru_cache
 
@@ -16,6 +17,8 @@ from shapely.geometry import LineString, shape
 
 from app.config import Settings, get_settings
 from app.providers.base import NoSafeRouteError, RouteLeg
+
+log = logging.getLogger(__name__)
 
 EARTH_RADIUS_KM = 6371.0088
 ESTIMATED_DETOUR_FACTOR = 1.4
@@ -140,12 +143,17 @@ def build_routing_provider(settings: Settings | None = None):
     settings = settings or get_settings()
     name = (settings.routing_provider or "estimated").lower()
     if name == "estimated":
+        log.warning(
+            "ROUTING_PROVIDER=estimated: running offline estimated routing fallback "
+            "(not Valhalla); route legs are flagged estimated"
+        )
         return EstimatedRoutingProvider()
     if name == "valhalla":
         try:
             from app.providers.routing_valhalla import ValhallaRoutingProvider
         except ImportError as exc:  # A's provider is not merged yet
             raise RuntimeError("Valhalla routing provider is not available") from exc
+        log.info("Using Valhalla routing provider at %s", settings.valhalla_url)
         return ValhallaRoutingProvider(
             settings.valhalla_url,
             settings=settings,
