@@ -1,0 +1,224 @@
+"""Mutation gate runner for Sheikah Slate.
+
+Applies small single-line source mutations in an isolated temporary copy of the
+repository and verifies the test suite kills every mutant.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@dataclass(frozen=True)
+class Mutant:
+    name: str
+    rel_path: str
+    old: str
+    new: str
+    test_target: str = "tests"
+
+
+MUTANTS: list[Mutant] = [
+    Mutant(
+        name="risk_store:write_hazard_states_skip_delete",
+        rel_path="app/risk/store.py",
+        old="    session.query(HazardState).delete()",
+        new="    pass",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_store:diff_ignore_level_decrease",
+        rel_path="app/risk/store.py",
+        old="        elif previous.level != hazard.level:",
+        new="        elif hazard.level > previous.level:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="events:publish_noop",
+        rel_path="app/events.py",
+        old="                queue.put_nowait(event)",
+        new="                pass",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="http:zero_nominatim_interval",
+        rel_path="app/providers/http.py",
+        old='    "nominatim.openstreetmap.org": 1.0,',
+        new='    "nominatim.openstreetmap.org": 0.0,',
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="http:skip_429_retry",
+        rel_path="app/providers/http.py",
+        old="RETRY_STATUSES = {429, 502, 503, 504}",
+        new="RETRY_STATUSES = {502, 503, 504}",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="http:cache_never_expires",
+        rel_path="app/providers/http.py",
+        old="            if row.expires_at is not None and row.expires_at <= utcnow():",
+        new="            if False:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:heavy_rain_strict_gt",
+        rel_path="app/risk/scoring.py",
+        old="            if rain_24h >= heavy_rain:",
+        new="            if rain_24h > heavy_rain:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:very_heavy_rain_strict_gt",
+        rel_path="app/risk/scoring.py",
+        old="                if rain_24h >= very_heavy_rain:",
+        new="                if rain_24h > very_heavy_rain:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:snow_strict_gt",
+        rel_path="app/risk/scoring.py",
+        old="            if snow_24h >= snow_threshold:",
+        new="            if snow_24h > snow_threshold:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:risk_at_closed_end",
+        rel_path="app/risk/scoring.py",
+        old="        and hazard.valid_from <= t < hazard.valid_to",
+        new="        and hazard.valid_from <= t <= hazard.valid_to",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:unknown_elevation_passes",
+        rel_path="app/risk/scoring.py",
+        old="    return elevation is not None and elevation >= minimum",
+        new="    return elevation is None or elevation >= minimum",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="risk_scoring:gate_alerts_too",
+        rel_path="app/risk/scoring.py",
+        old='    if not sources <= {"forecast"}:',
+        new="    if False:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="alerts_sachet:skip_success_check",
+        rel_path="app/providers/alerts_sachet.py",
+        old='    if not isinstance(payload, dict) or not payload.get("success"):',
+        new="    if not isinstance(payload, dict):",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="overpass:skip_elements_check",
+        rel_path="app/providers/osm_overpass.py",
+        old='    if "elements" not in payload:',
+        new="    if False:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="overpass:temple_becomes_attraction",
+        rel_path="app/providers/osm_overpass.py",
+        old='        return "temple"',
+        new='        return "attraction"',
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="districts:accept_ambiguous_name",
+        rel_path="app/risk/districts.py",
+        old="            if len(global_matches) == 1:",
+        new="            if len(global_matches) >= 1:",
+        test_target="tests/test_existing_a.py",
+    ),
+    Mutant(
+        name="rules:visit_minutes_fallback_changed",
+        rel_path="app/risk/rules.py",
+        old='        return int(defaults.get(category, defaults.get("default", 60)))',
+        new='        return int(defaults.get(category, 999))',
+        test_target="tests/test_existing_a.py",
+    ),
+]
+
+
+def _copy_repo(dest: Path) -> None:
+    for item in ("app", "tests", "data", "web", "scripts", "pyproject.toml"):
+        src = ROOT / item
+        if src.is_dir():
+            shutil.copytree(src, dest / item)
+        elif src.exists():
+            shutil.copy2(src, dest / item)
+
+
+def run_mutations(full_suite: bool = False) -> int:
+    killed = 0
+    survived: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="mutation-gate-") as tmp:
+        work = Path(tmp)
+        _copy_repo(work)
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(work)
+        for mutant in MUTANTS:
+            target = work / mutant.rel_path
+            original = target.read_text(encoding="utf-8")
+            if original.count(mutant.old) != 1:
+                count = original.count(mutant.old)
+                print(
+                    f"[ERROR] {mutant.name}: pattern count={count} in {mutant.rel_path}",
+                    flush=True,
+                )
+                survived.append(mutant.name)
+                continue
+            target.write_text(original.replace(mutant.old, mutant.new, 1), encoding="utf-8")
+            try:
+                cmd = [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-x",
+                    "-q",
+                    "tests" if full_suite else mutant.test_target,
+                ]
+                proc = subprocess.run(
+                    cmd,
+                    cwd=work,
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                )
+                if proc.returncode != 0:
+                    killed += 1
+                    print(f"[KILLED]   {mutant.name}", flush=True)
+                else:
+                    survived.append(mutant.name)
+                    print(f"[SURVIVED] {mutant.name}", flush=True)
+            finally:
+                target.write_text(original, encoding="utf-8")
+
+    total = len(MUTANTS)
+    print(f"Mutants: {killed}/{total} killed")
+    if survived:
+        print("Survived:", ", ".join(survived))
+        return 1
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run mutation checks against the test suite.")
+    parser.add_argument("--full", action="store_true", help="Run full pytest suite per mutant.")
+    args = parser.parse_args()
+    return run_mutations(full_suite=args.full)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -67,7 +67,8 @@ async def test_overpass_posts_query_with_bbox(http):
         provider = OverpassPoiProvider(http, settings=get_settings())
         pois = await provider.fetch_bbox(30.30, 77.98, 30.36, 78.06)
 
-    assert len(pois) >= 2
+    assert len(pois) == 2
+    assert [p.osm_id for p in pois] == ["node/3068361908", "node/5094461427"]
     body = route.calls[0].request.content.decode()
     assert "data=" in body
     assert "30.3" in body and "77.98" in body and "30.36" in body and "78.06" in body
