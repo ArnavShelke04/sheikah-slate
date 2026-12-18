@@ -231,6 +231,23 @@ MUTANTS: list[Mutant] = [
         ),
         test_target="tests/test_data_api_a4.py",
     ),
+    Mutant(
+        name="valhalla:skip_exclude_polygons_matrix",
+        rel_path="app/providers/routing_valhalla.py",
+        old=(
+            '        body: dict = {"sources": locs, "targets": locs, "costing": "auto"}\n'
+            '        if exclude:\n            body["exclude_polygons"] = exclude'
+        ),
+        new='        body: dict = {"sources": locs, "targets": locs, "costing": "auto"}',
+        test_target="tests/test_valhalla_a6.py",
+    ),
+    Mutant(
+        name="valhalla:skip_estimated_flag_on_fallback",
+        rel_path="app/providers/routing_valhalla.py",
+        old="        self.estimated = True\n        if self.allow_osrm_fallback:",
+        new="        self.estimated = False\n        if self.allow_osrm_fallback:",
+        test_target="tests/test_valhalla_a6.py",
+    ),
 ]
 
 

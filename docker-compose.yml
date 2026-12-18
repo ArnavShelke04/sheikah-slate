@@ -9,7 +9,20 @@ services:
         required: false
     environment:
       DB_PATH: /data/tourism.db
+      VALHALLA_URL: http://valhalla:8002
     volumes:
       - ./data:/data
+    depends_on:
+      - valhalla
     restart: unless-stopped
-    # Valhalla and the reverse proxy join this file at milestones M4 and M8.
+
+  valhalla:
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+    volumes:
+      - ./data/valhalla:/custom_files
+    environment:
+      serve_tiles: "True"
+      build_tar: "False"
+    expose:
+      - "8002"
+    restart: unless-stopped
