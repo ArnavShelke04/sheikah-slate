@@ -248,6 +248,154 @@ MUTANTS: list[Mutant] = [
         new="        self.estimated = False\n        if self.allow_osrm_fallback:",
         test_target="tests/test_valhalla_a6.py",
     ),
+    Mutant(
+        name="seed_file:skip_osm_id_dedupe",
+        rel_path="app/api/places.py",
+        old='                if (entry.get("osm_id") and p.osm_id == entry.get("osm_id"))',
+        new="                if False",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="seed_file:skip_name_distance_dedupe",
+        rel_path="app/api/places.py",
+        old=(
+            "                    norm_name(p.name) == norm_name(entry[\"name\"])\n"
+            "                    and _haversine_meters(p.lat, p.lon, lat, lon) <= dedupe_radius_m"
+        ),
+        new=(
+            "                    norm_name(p.name) == norm_name(entry[\"name\"])\n"
+            "                    and False"
+        ),
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="tiles:include_empty_gap_tiles",
+        rel_path="scripts/seed_region.py",
+        old="            if any(tile_box.intersects(poly) for poly in shapes):",
+        new="            if True:",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="tiles:require_all_districts_intersect",
+        rel_path="scripts/seed_region.py",
+        old="            if any(tile_box.intersects(poly) for poly in shapes):",
+        new="            if all(tile_box.intersects(poly) for poly in shapes):",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="overpass:skip_fallback_mirrors",
+        rel_path="app/providers/osm_overpass.py",
+        old=(
+            "            urls = list(dict.fromkeys("
+            "[self.settings.overpass_url, *FALLBACK_OVERPASS_URLS]))"
+        ),
+        new="            urls = [self.settings.overpass_url]",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="overpass:do_not_catch_provider_error",
+        rel_path="app/providers/osm_overpass.py",
+        old="                except ProviderError as exc:",
+        new="                except ValueError as exc:",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="tile_split:disable_subdivision",
+        rel_path="scripts/seed_region.py",
+        old="        if depth < 1 and (north - south) > 0.35 and (east - west) > 0.35:",
+        new="        if False:",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="tile_split:depth_never_splits",
+        rel_path="scripts/seed_region.py",
+        old="        if depth < 1 and (north - south) > 0.35 and (east - west) > 0.35:",
+        new="        if depth < 0 and (north - south) > 0.35 and (east - west) > 0.35:",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="openmeteo:batch_size_too_large",
+        rel_path="app/providers/weather_openmeteo.py",
+        old="BATCH_SIZE = 50",
+        new="BATCH_SIZE = 5000",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="openmeteo:forecast_batch_step_doubled",
+        rel_path="app/providers/weather_openmeteo.py",
+        old="        for offset in range(0, len(cells), BATCH_SIZE):",
+        new="        for offset in range(0, len(cells), BATCH_SIZE * 2):",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="openmeteo:elevation_batch_step_doubled",
+        rel_path="app/providers/weather_openmeteo.py",
+        old="            for offset in range(0, len(unique), BATCH_SIZE):",
+        new="            for offset in range(0, len(unique), BATCH_SIZE * 2):",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="http:leak_bad_json_value_error",
+        rel_path="app/providers/http.py",
+        old="        except (_RetryableStatus, httpx.HTTPError, ValueError) as exc:",
+        new="        except (_RetryableStatus, httpx.HTTPError) as exc:",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="http:ignore_json_body",
+        rel_path="app/providers/http.py",
+        old="                    payload = response.json()",
+        new="                    payload = {}",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="routing:valhalla_cooldown_zero",
+        rel_path="app/providers/routing_estimated.py",
+        old="            unhealthy_cooldown_seconds=30.0,",
+        new="            unhealthy_cooldown_seconds=0.0,",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="valhalla:disable_cooldown_check",
+        rel_path="app/providers/routing_valhalla.py",
+        old=(
+            "        return self.unhealthy_cooldown_seconds > 0 "
+            "and time.monotonic() < self._unhealthy_until"
+        ),
+        new="        return False",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="valhalla:mark_unhealthy_no_duration",
+        rel_path="app/providers/routing_valhalla.py",
+        old=(
+            "            self._unhealthy_until = "
+            "time.monotonic() + self.unhealthy_cooldown_seconds"
+        ),
+        new="            self._unhealthy_until = time.monotonic()",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="routing:ignore_shared_state_provider",
+        rel_path="app/api/itineraries.py",
+        old="    if shared is not None:\n        return shared",
+        new="    if False:\n        return shared",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="routing:build_new_provider_per_request",
+        rel_path="app/api/itineraries.py",
+        old="    if shared is not None:\n        return shared",
+        new="    if shared is not None:\n        return build_routing_provider()",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="main:do_not_store_routing_on_app_state",
+        rel_path="app/main.py",
+        old="    app.state.routing = routing",
+        new="    app.state.routing = None",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
 ]
 
 
