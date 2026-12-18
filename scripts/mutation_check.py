@@ -161,6 +161,20 @@ MUTANTS: list[Mutant] = [
         new="        self.state.last_weather_poll = now",
         test_target="tests/test_jobs_a1.py",
     ),
+    Mutant(
+        name="hysteresis:drop_pending_count_load",
+        rel_path="app/risk/store.py",
+        old="                pending_count=int(row.pending_count or 0),",
+        new="                pending_count=0,",
+        test_target="tests/test_hysteresis_persist_a5.py",
+    ),
+    Mutant(
+        name="hysteresis:drop_pending_status_persist",
+        rel_path="app/risk/store.py",
+        old="                    pending_status=entry.pending if entry else None,",
+        new="                    pending_status=None,",
+        test_target="tests/test_hysteresis_persist_a5.py",
+    ),
 ]
 
 

@@ -91,6 +91,8 @@ class PlaceStatus(Base):
     status: Mapped[str] = mapped_column(String, default="open")  # open | caution | blocked
     reasons: Mapped[str | None] = mapped_column(Text)  # JSON list
     as_of: Mapped[datetime] = mapped_column(DateTime)
+    pending_status: Mapped[str | None] = mapped_column(String, nullable=True)
+    pending_count: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class RouteCache(Base):

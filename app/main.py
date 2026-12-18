@@ -17,7 +17,7 @@ from app.jobs import RiskPoller
 from app.providers import build_providers
 from app.risk.districts import get_district_index, store_districts
 from app.risk.rules import load_rules
-from app.risk.store import RiskEngine
+from app.risk.store import Hysteresis, RiskEngine
 from app.state import state
 
 log = logging.getLogger(__name__)
@@ -33,9 +33,12 @@ async def lifespan(app: FastAPI):
     index = get_district_index()
     with session_factory() as session:
         store_districts(session, index)
+        hysteresis = Hysteresis.load_from_session(session)
 
     providers = build_providers(settings)
-    risk_engine = RiskEngine(index, load_rules(), event_bus=bus)
+    risk_engine = RiskEngine(
+        index, load_rules(), event_bus=bus, hysteresis=hysteresis
+    )
     poller = RiskPoller(session_factory, providers, risk_engine, runtime_state=state)
     scheduler = AsyncIOScheduler()
     scheduler.add_job(

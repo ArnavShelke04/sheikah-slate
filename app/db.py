@@ -65,10 +65,17 @@ def _migrate_additive_columns(engine: Engine) -> None:
             "leg_meters": "FLOAT",
             "leg_estimated": "BOOLEAN DEFAULT 0",
         },
+        "place_status": {
+            "pending_status": "VARCHAR",
+            "pending_count": "INTEGER DEFAULT 0",
+        },
     }
     inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
     with engine.begin() as connection:
         for table, columns in additions.items():
+            if table not in existing_tables:
+                continue
             existing = {col["name"] for col in inspector.get_columns(table)}
             for name, ddl in columns.items():
                 if name not in existing:
