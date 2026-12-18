@@ -173,17 +173,27 @@ class ValhallaRoutingProvider:
         return self._http
 
     def _route_cache_key(
-        self, points: list[tuple[float, float]], avoid_polygons: list[str] | None
+        self,
+        points: list[tuple[float, float]],
+        avoid_polygons: list[str] | None,
+        mode: str | None = None,
     ) -> str:
         payload = json.dumps(
             {
-                "profile": "auto",
+                "profile": self._costing_for_mode(mode),
                 "points": points,
                 "avoid": sorted(avoid_polygons or []),
             },
             sort_keys=True,
         )
         return hashlib.sha256(payload.encode()).hexdigest()
+
+    @staticmethod
+    def _costing_for_mode(mode: str | None) -> str:
+        m = (mode or "car").lower()
+        if m in {"bike", "scooter"}:
+            return "bicycle"
+        return "auto"
 
     def _read_route_cache(self, key: str) -> list[RouteLeg] | None:
         session = self._session_factory()
@@ -240,6 +250,7 @@ class ValhallaRoutingProvider:
         self,
         points: list[tuple[float, float]],
         avoid_polygons: list[str] | None = None,
+        mode: str | None = None,
     ) -> list[list[float]]:
         valid = _validate_points(points)
         if not valid:
@@ -247,10 +258,10 @@ class ValhallaRoutingProvider:
         if self._in_cooldown():
             log.warning("Valhalla in cooldown; using estimated routing fallback")
             self.estimated = True
-            return await self._estimated_provider.matrix(valid, avoid_polygons)
+            return await self._estimated_provider.matrix(valid, avoid_polygons, mode=mode)
         exclude = _valhalla_exclude_polygons(avoid_polygons)
         locs = [{"lat": lat, "lon": lon} for lat, lon in valid]
-        body: dict = {"sources": locs, "targets": locs, "costing": "auto"}
+        body: dict = {"sources": locs, "targets": locs, "costing": self._costing_for_mode(mode)}
         if exclude:
             body["exclude_polygons"] = exclude
 
@@ -281,18 +292,19 @@ class ValhallaRoutingProvider:
             self._mark_unhealthy()
             log.warning("Valhalla matrix unavailable (%s); falling back to estimated", exc)
             self.estimated = True
-            return await self._estimated_provider.matrix(valid, avoid_polygons)
+            return await self._estimated_provider.matrix(valid, avoid_polygons, mode=mode)
 
     async def route(
         self,
         points: list[tuple[float, float]],
         avoid_polygons: list[str] | None = None,
+        mode: str | None = None,
     ) -> list[RouteLeg]:
         valid = _validate_points(points)
         if len(valid) < 2:
             return []
         exclude = _valhalla_exclude_polygons(avoid_polygons)
-        cache_key = self._route_cache_key(valid, avoid_polygons)
+        cache_key = self._route_cache_key(valid, avoid_polygons, mode)
         cached = self._read_route_cache(cache_key)
         if cached is not None:
             self.estimated = any(leg.estimated for leg in cached)
@@ -300,11 +312,11 @@ class ValhallaRoutingProvider:
 
         if self._in_cooldown():
             log.warning("Valhalla in cooldown; trying route fallback")
-            return await self._route_fallback(valid, avoid_polygons)
+            return await self._route_fallback(valid, avoid_polygons, mode)
 
         body: dict = {
             "locations": [{"lat": lat, "lon": lon} for lat, lon in valid],
-            "costing": "auto",
+            "costing": self._costing_for_mode(mode),
         }
         if exclude:
             body["exclude_polygons"] = exclude
@@ -342,16 +354,17 @@ class ValhallaRoutingProvider:
         self,
         valid: list[tuple[float, float]],
         avoid_polygons: list[str] | None,
+        mode: str | None = None,
     ) -> list[RouteLeg]:
         self.estimated = True
-        if self.allow_osrm_fallback:
+        if self.allow_osrm_fallback and (mode or "car").lower() in {"car", "van", "bus"}:
             try:
                 return await self._osrm_route(valid, avoid_polygons)
             except NoSafeRouteError:
                 raise
             except Exception as exc:
                 log.warning("OSRM fallback unavailable (%s); using estimated router", exc)
-        return await self._estimated_provider.route(valid, avoid_polygons)
+        return await self._estimated_provider.route(valid, avoid_polygons, mode=mode)
 
     async def _osrm_route(
         self,

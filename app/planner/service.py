@@ -185,6 +185,20 @@ def _candidate_exclusion_reason(
     return prefix + "not selected: outside candidate limit"
 
 
+async def _matrix(provider: RoutingProvider, points, avoid, mode):
+    try:
+        return await provider.matrix(points, avoid, mode=mode)
+    except TypeError:
+        return await provider.matrix(points, avoid)
+
+
+async def _route(provider: RoutingProvider, points, avoid, mode):
+    try:
+        return await provider.route(points, avoid, mode=mode)
+    except TypeError:
+        return await provider.route(points, avoid)
+
+
 async def create_plan_bundle(
     session: Session,
     request: PlanRequest,
@@ -217,7 +231,11 @@ async def create_plan_bundle(
     }
     base_point = (request.base_lat, request.base_lon)
     points = [base_point] + [(p.lat, p.lon) for p in places]
-    base_matrix = await routing_provider.matrix(points, avoid) if places else [[0.0]]
+    base_matrix = (
+        await _matrix(routing_provider, points, avoid, request.transport_mode)
+        if places
+        else [[0.0]]
+    )
     drive_seconds = {
         place.id: base_matrix[0][idx + 1]
         if idx + 1 < len(base_matrix) and len(base_matrix[0]) > idx + 1
@@ -236,7 +254,9 @@ async def create_plan_bundle(
     )
     candidate_points = [base_point] + [(c.place.lat, c.place.lon) for c in candidates]
     matrix = (
-        await routing_provider.matrix(candidate_points, avoid) if candidates else [[0.0]]
+        await _matrix(routing_provider, candidate_points, avoid, request.transport_mode)
+        if candidates
+        else [[0.0]]
     )
     matrix = [list(row) for row in matrix]
     # Level-2 hazard polygons inflate a leg's travel time by 1.5 (build plan).
@@ -361,7 +381,7 @@ async def _build_route_legs(
             ]
             + [(request.base_lat, request.base_lon)]
         )
-        route_legs = await routing_provider.route(points, avoid)
+        route_legs = await _route(routing_provider, points, avoid, request.transport_mode)
         for i, leg in enumerate(route_legs):
             from_id = None if i == 0 else day_stops[i - 1].place_id
             to_id = None if i == len(day_stops) else day_stops[i].place_id
@@ -421,6 +441,7 @@ def _metadata_json(bundle: PlanBundle) -> str:
                 "max_daily_drive_seconds": bundle.request.max_daily_drive_seconds,
                 "daily_start": bundle.request.daily_start,
                 "daily_end": bundle.request.daily_end,
+                "transport_mode": bundle.request.transport_mode,
             },
             "notices": list(bundle.result.notices),
         }
@@ -573,6 +594,7 @@ def itinerary_response(session: Session, itinerary: Itinerary) -> dict:
         "max_daily_drive_seconds": request_meta.get("max_daily_drive_seconds", 8 * 3600),
         "daily_start": request_meta.get("daily_start", "09:00"),
         "daily_end": request_meta.get("daily_end", "19:00"),
+        "transport_mode": request_meta.get("transport_mode", "car"),
         "routing_estimated": bool(itinerary.routing_estimated),
         "routing_provider": itinerary.routing_provider or "estimated",
         "stops": stop_out,

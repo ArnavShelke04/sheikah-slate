@@ -292,6 +292,7 @@ def _request_from_itinerary(itinerary: Itinerary) -> PlanRequest:
         max_daily_drive_seconds=int(req.get("max_daily_drive_seconds", 8 * 3600)),
         daily_start=req.get("daily_start", "09:00"),
         daily_end=req.get("daily_end", "19:00"),
+        transport_mode=req.get("transport_mode", "car"),
     )
 
 
@@ -1462,6 +1463,7 @@ class Replanner:
                         max_daily_drive_seconds=request.max_daily_drive_seconds,
                         daily_start=request.daily_start,
                         daily_end=request.daily_end,
+                        transport_mode=request.transport_mode,
                     )
                 )
             next_day = last.arrive_ts.date() + timedelta(days=1)
@@ -1481,6 +1483,7 @@ class Replanner:
                             max_daily_drive_seconds=request.max_daily_drive_seconds,
                             daily_start=request.daily_start,
                             daily_end=request.daily_end,
+                            transport_mode=request.transport_mode,
                         )
                     )
         else:

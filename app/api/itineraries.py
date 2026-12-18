@@ -76,6 +76,7 @@ async def create_itinerary(
         max_daily_drive_seconds=payload.max_daily_drive_seconds,
         daily_start=payload.daily_start,
         daily_end=payload.daily_end,
+        transport_mode=payload.transport_mode,
     )
     try:
         bundle = await create_plan_bundle(session, request, routing)

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.schemas import GeoResultOut, PlaceOut
@@ -170,6 +171,52 @@ def list_places(
             )
         )
     return out
+
+
+class CustomPlaceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    lat: float
+    lon: float
+    category: str = "attraction"
+    visit_minutes: int = Field(default=60, gt=0, le=1440)
+
+
+@router.post("/places/custom", response_model=PlaceOut, status_code=201)
+def create_custom_place(payload: CustomPlaceCreate, session: DbSession) -> PlaceOut:
+    if not -90.0 <= payload.lat <= 90.0 or not -180.0 <= payload.lon <= 180.0:
+        raise HTTPException(status_code=422, detail="coordinates out of range")
+    district = get_district_index().district_at(payload.lat, payload.lon)
+    row = Place(
+        source="user",
+        name=payload.name.strip(),
+        category=(payload.category or "attraction").strip().lower(),
+        lat=payload.lat,
+        lon=payload.lon,
+        district_code=district.lgd_code if district else None,
+        elevation_m=None,
+        opening_hours="09:00-18:00",
+        visit_minutes=payload.visit_minutes,
+        base_score=7.0,
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return PlaceOut(
+        id=row.id,
+        source=row.source,
+        osm_id=row.osm_id,
+        name=row.name,
+        category=row.category,
+        lat=row.lat,
+        lon=row.lon,
+        district_code=row.district_code,
+        elevation_m=row.elevation_m,
+        opening_hours=row.opening_hours,
+        visit_minutes=row.visit_minutes,
+        base_score=row.base_score,
+        status="open",
+        reasons=[],
+    )
 
 
 @router.get("/geocode", response_model=list[GeoResultOut])

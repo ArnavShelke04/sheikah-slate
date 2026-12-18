@@ -145,6 +145,9 @@ class StopOut(BaseModel):
     reasons: list[str] = Field(default_factory=list)
 
 
+TransportMode = Literal["car", "van", "bus", "bike", "scooter"]
+
+
 class ItineraryCreate(BaseModel):
     base_lat: float
     base_lon: float
@@ -156,6 +159,7 @@ class ItineraryCreate(BaseModel):
     max_daily_drive_seconds: int = Field(default=8 * 3600, gt=0)
     daily_start: str = "09:00"
     daily_end: str = "19:00"
+    transport_mode: TransportMode = "car"
 
     @field_validator("start_ts", "end_ts")
     @classmethod
@@ -199,6 +203,7 @@ class ItineraryOut(BaseModel):
     max_daily_drive_seconds: int
     daily_start: str
     daily_end: str
+    transport_mode: str = "car"
     routing_estimated: bool
     routing_provider: str
     stops: list[StopOut] = Field(default_factory=list)

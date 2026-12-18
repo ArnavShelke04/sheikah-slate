@@ -40,6 +40,7 @@ class PlanRequest:
     max_daily_drive_seconds: int = 8 * 3600
     daily_start: str = "09:00"
     daily_end: str = "19:00"
+    transport_mode: str = "car"
 
 
 @dataclass(frozen=True)

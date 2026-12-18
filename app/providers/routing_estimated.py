@@ -23,6 +23,13 @@ log = logging.getLogger(__name__)
 EARTH_RADIUS_KM = 6371.0088
 ESTIMATED_DETOUR_FACTOR = 1.4
 ESTIMATED_SPEED_KMH = 30.0
+MODE_SPEED_KMH = {
+    "car": 30.0,
+    "van": 28.0,
+    "bus": 24.0,
+    "bike": 22.0,
+    "scooter": 20.0,
+}
 
 
 def _validate_points(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -74,10 +81,18 @@ def haversine_km(first: tuple[float, float], second: tuple[float, float]) -> flo
     return 2 * EARTH_RADIUS_KM * math.asin(min(1.0, math.sqrt(a)))
 
 
-def estimated_leg(first: tuple[float, float], second: tuple[float, float]) -> tuple[float, float]:
+def _speed_kmh(mode: str | None) -> float:
+    return MODE_SPEED_KMH.get((mode or "car").lower(), ESTIMATED_SPEED_KMH)
+
+
+def estimated_leg(
+    first: tuple[float, float],
+    second: tuple[float, float],
+    mode: str | None = None,
+) -> tuple[float, float]:
     """Return (meters, seconds) for one estimated straight leg."""
     inflated_meters = haversine_km(first, second) * ESTIMATED_DETOUR_FACTOR * 1000.0
-    seconds = inflated_meters / (ESTIMATED_SPEED_KMH * 1000.0 / 3600.0)
+    seconds = inflated_meters / (_speed_kmh(mode) * 1000.0 / 3600.0)
     return inflated_meters, seconds
 
 
@@ -88,6 +103,7 @@ class EstimatedRoutingProvider:
         self,
         points: list[tuple[float, float]],
         avoid_polygons: list[str] | None = None,
+        mode: str | None = None,
     ) -> list[list[float]]:
         valid = _validate_points(points)
         if avoid_polygons:
@@ -102,7 +118,7 @@ class EstimatedRoutingProvider:
                 elif _segments_intersect(origin, destination, avoid_polygons):
                     row.append(math.inf)
                 else:
-                    _, seconds = estimated_leg(origin, destination)
+                    _, seconds = estimated_leg(origin, destination, mode)
                     row.append(seconds)
             result.append(row)
         return result
@@ -111,6 +127,7 @@ class EstimatedRoutingProvider:
         self,
         points: list[tuple[float, float]],
         avoid_polygons: list[str] | None = None,
+        mode: str | None = None,
     ) -> list[RouteLeg]:
         valid = _validate_points(points)
         if avoid_polygons:
@@ -120,7 +137,7 @@ class EstimatedRoutingProvider:
         for first, second in zip(valid, valid[1:], strict=False):
             if _segments_intersect(first, second, avoid_polygons):
                 raise NoSafeRouteError("leg crosses an avoid polygon")
-            meters, seconds = estimated_leg(first, second)
+            meters, seconds = estimated_leg(first, second, mode)
             geometry = json.dumps(
                 {
                     "type": "LineString",

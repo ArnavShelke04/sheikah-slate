@@ -89,7 +89,10 @@ class RoutingProvider(Protocol):
     estimated: bool
 
     async def matrix(
-        self, points: list[tuple[float, float]], avoid_polygons: list[str] | None = None
+        self,
+        points: list[tuple[float, float]],
+        avoid_polygons: list[str] | None = None,
+        mode: str | None = None,
     ) -> list[list[float]]:
         """Travel seconds; cells crossing avoid_polygons are math.inf."""
         ...
@@ -98,6 +101,7 @@ class RoutingProvider(Protocol):
         self,
         points: list[tuple[float, float]],
         avoid_polygons: list[str] | None = None,
+        mode: str | None = None,
     ) -> list[RouteLeg]:
         """Route legs; raise NoSafeRouteError if a leg crosses avoid_polygons."""
         ...
