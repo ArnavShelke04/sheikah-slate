@@ -1,0 +1,7 @@
+# Meal picker rules (lunch restaurant suggestions after the route is solved).
+search_radius_km: 5
+manual_max_distance_km: 15
+alternatives: 2
+default_opening_hours: "09:00-21:00"
+snack_message: "Carry water and dry snacks. {reason}."
+water_message: "The lunch stop is a suggestion, not a booking - carry water and snacks."

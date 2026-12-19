@@ -212,9 +212,7 @@ MUTANTS: list[Mutant] = [
     Mutant(
         name="admin:skip_token_check",
         rel_path="app/api/admin.py",
-        old=(
-            "    if not expected or not supplied or not hmac.compare_digest(supplied, expected):"
-        ),
+        old="    if expected and supplied and hmac.compare_digest(supplied, expected):",
         new="    if False:",
         test_target="tests/test_data_api_a4.py",
     ),
@@ -235,17 +233,29 @@ MUTANTS: list[Mutant] = [
         name="valhalla:skip_exclude_polygons_matrix",
         rel_path="app/providers/routing_valhalla.py",
         old=(
-            '        body: dict = {"sources": locs, "targets": locs, "costing": "auto"}\n'
+            '        body: dict = {"sources": locs, "targets": locs, '
+            '"costing": self._costing_for_mode(mode)}\n'
             '        if exclude:\n            body["exclude_polygons"] = exclude'
         ),
-        new='        body: dict = {"sources": locs, "targets": locs, "costing": "auto"}',
+        new=(
+            '        body: dict = {"sources": locs, "targets": locs, '
+            '"costing": self._costing_for_mode(mode)}'
+        ),
         test_target="tests/test_valhalla_a6.py",
     ),
     Mutant(
         name="valhalla:skip_estimated_flag_on_fallback",
         rel_path="app/providers/routing_valhalla.py",
-        old="        self.estimated = True\n        if self.allow_osrm_fallback:",
-        new="        self.estimated = False\n        if self.allow_osrm_fallback:",
+        old=(
+            "        self.estimated = True\n"
+            "        if self.allow_osrm_fallback and (mode or \"car\").lower() "
+            "in {\"car\", \"van\", \"bus\"}:"
+        ),
+        new=(
+            "        self.estimated = False\n"
+            "        if self.allow_osrm_fallback and (mode or \"car\").lower() "
+            "in {\"car\", \"van\", \"bus\"}:"
+        ),
         test_target="tests/test_valhalla_a6.py",
     ),
     Mutant(
@@ -695,6 +705,162 @@ MUTANTS: list[Mutant] = [
         old="        await stop_default_replanner()",
         new="        pass",
         test_target="tests/test_replanner_worker_b.py",
+    ),
+    Mutant(
+        name="meals:veg_filter_inverted",
+        rel_path="app/planner/meals.py",
+        old='        return tag != "no"',
+        new='        return tag == "no"',
+        test_target="tests/test_meals_t3.py",
+    ),
+    Mutant(
+        name="meals:veg_drops_unknown",
+        rel_path="app/planner/meals.py",
+        old='        return tag != "no"',
+        new='        return tag in {"only", "yes"}',
+        test_target="tests/test_meals_t3.py",
+    ),
+    Mutant(
+        name="meals:radius_boundary_exclusive",
+        rel_path="app/planner/meals.py",
+        old="    within = [(e, dist) for e, dist in within if dist <= radius]",
+        new="    within = [(e, dist) for e, dist in within if dist < radius]",
+        test_target="tests/test_meals_radius_exact_t3b.py",
+    ),
+    Mutant(
+        name="meals:radius_wrong_key",
+        rel_path="app/planner/meals.py",
+        old='    radius = float(meal_rules.get("search_radius_km", 5))',
+        new='    radius = float(meal_rules.get("manual_max_distance_km", 5))',
+        test_target="tests/test_meals_t3.py",
+    ),
+    Mutant(
+        name="meals:opening_hours_ignored",
+        rel_path="app/planner/meals.py",
+        old="    return any(start <= minute < end for start, end in ranges)",
+        new="    return True",
+        test_target="tests/test_meals_t3.py",
+    ),
+    Mutant(
+        name="meals:blocked_risk_ignored",
+        rel_path="app/planner/meals.py",
+        old='    return risk_at(eatery, at, hazards, risk_rules).status == "blocked"',
+        new="    return False",
+        test_target="tests/test_meals_t3.py",
+    ),
+    Mutant(
+        name="meals:snack_flag_not_set",
+        rel_path="app/planner/meals.py",
+        old='        "snack_needed": True,',
+        new='        "snack_needed": False,',
+        test_target="tests/test_meals_t3.py",
+    ),
+    Mutant(
+        name="meals:snack_reason_emptied",
+        rel_path="app/planner/meals.py",
+        old='        "snack_reason": _snack_message(reason, meal_rules),',
+        new='        "snack_reason": "",',
+        test_target="tests/test_meals_t3.py",
+    ),
+    Mutant(
+        name="meals:manual_overwritten_by_auto",
+        rel_path="app/planner/meals.py",
+        old="        chosen = kept if kept is not None else auto",
+        new="        chosen = auto",
+        test_target="tests/test_replanner_meals_t4.py",
+    ),
+    Mutant(
+        name="replanner:manual_preservation_disabled",
+        rel_path="app/planner/replanner.py",
+        old="            preserve_manual=True,",
+        new="            preserve_manual=False,",
+        test_target="tests/test_replanner_meals_t4.py",
+    ),
+    Mutant(
+        name="replanner:meal_manual_reason_lost",
+        rel_path="app/planner/replanner.py",
+        old='            event_reason = "; ".join([outcome.reason, *meal_reasons])',
+        new="            event_reason = outcome.reason",
+        test_target="tests/test_replanner_meals_t4.py",
+    ),
+    Mutant(
+        name="itineraries:meal_change_version_twice",
+        rel_path="app/api/itineraries.py",
+        old="    itinerary.version += 1\n    session.flush()",
+        new="    itinerary.version += 2\n    session.flush()",
+        test_target="tests/test_change_meal_t5.py",
+    ),
+    Mutant(
+        name="itineraries:meal_change_ownership_skipped",
+        rel_path="app/api/itineraries.py",
+        old=(
+            "    authorize_itinerary_access(auth_session, itinerary_id, current_user)\n"
+            "    stops = (\n"
+            "        session.query(ItineraryStop)\n"
+            "        .filter(ItineraryStop.itinerary_id == itinerary_id)\n"
+            "        .order_by(ItineraryStop.seq)\n"
+            "        .all()\n"
+            "    )\n"
+            "    metadata = json.loads(itinerary.routing_metadata) "
+            "if itinerary.routing_metadata else {}"
+        ),
+        new=(
+            "    pass\n"
+            "    stops = (\n"
+            "        session.query(ItineraryStop)\n"
+            "        .filter(ItineraryStop.itinerary_id == itinerary_id)\n"
+            "        .order_by(ItineraryStop.seq)\n"
+            "        .all()\n"
+            "    )\n"
+            "    metadata = json.loads(itinerary.routing_metadata) "
+            "if itinerary.routing_metadata else {}"
+        ),
+        test_target="tests/test_change_meal_t5.py",
+    ),
+    Mutant(
+        name="auth:owner_check_skipped",
+        rel_path="app/api/auth.py",
+        old=(
+            '    if user.role != "admin" and owner.owner_user_id != user.id:\n'
+            "        raise HTTPException(\n"
+            "            status_code=status.HTTP_403_FORBIDDEN,\n"
+            '            detail="not authorized to access this itinerary",\n'
+            "        )"
+        ),
+        new="    pass",
+        test_target="tests/test_sharing_t6.py",
+    ),
+    Mutant(
+        name="sharing:revoked_token_resolves",
+        rel_path="app/api/sharing.py",
+        old="    if row.revoked:\n        return False",
+        new="    if row.revoked:\n        return True",
+        test_target="tests/test_sharing_t6.py",
+    ),
+    Mutant(
+        name="sharing:expiry_ignored",
+        rel_path="app/api/sharing.py",
+        old="    return row.expires_at is None or row.expires_at > now",
+        new="    return True",
+        test_target="tests/test_sharing_t6.py",
+    ),
+    Mutant(
+        name="schemas:shared_out_includes_owner_id",
+        rel_path="app/api/schemas.py",
+        old=(
+            "class SharedItineraryOut(BaseModel):\n"
+            "    id: int\n"
+            "    version: int\n"
+            "    status: str"
+        ),
+        new=(
+            "class SharedItineraryOut(BaseModel):\n"
+            "    id: int\n"
+            "    version: int\n"
+            "    owner_id: int | None = None\n"
+            "    status: str"
+        ),
+        test_target="tests/test_sharing_t6.py",
     ),
 
 ]

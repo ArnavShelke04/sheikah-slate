@@ -18,24 +18,12 @@ router = APIRouter(prefix="/itineraries", tags=["stream"])
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-@router.get("/{itinerary_id}/stream")
-async def stream_itinerary(
-    itinerary_id: int,
-    session: DbSession,
-    auth_session: AuthDbSession,
-    current_user: OptionalUserDep,
-):
-    itinerary = session.get(Itinerary, itinerary_id)
-    if itinerary is None:
-        raise HTTPException(status_code=404, detail="itinerary not found")
-    authorize_itinerary_access(auth_session, itinerary_id, current_user)
-    target_id = itinerary.id
-
+def itinerary_stream_response(itinerary_id: int) -> EventSourceResponse:
     async def generator():
-        queue = hub.subscribe(target_id)
+        queue = hub.subscribe(itinerary_id)
         async for item in event_stream(
             hub,
-            target_id,
+            itinerary_id,
             queue=queue,
             ping_seconds=STREAM_PING_SECONDS,
         ):
@@ -48,3 +36,17 @@ async def stream_itinerary(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.get("/{itinerary_id}/stream")
+async def stream_itinerary(
+    itinerary_id: int,
+    session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
+):
+    itinerary = session.get(Itinerary, itinerary_id)
+    if itinerary is None:
+        raise HTTPException(status_code=404, detail="itinerary not found")
+    authorize_itinerary_access(auth_session, itinerary_id, current_user)
+    return itinerary_stream_response(itinerary.id)

@@ -43,6 +43,27 @@ class Place(Base):
     base_score: Mapped[float] = mapped_column(Float, default=0.0)
 
 
+class Eatery(Base):
+    __tablename__ = "eatery"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source: Mapped[str] = mapped_column(String, default="osm")  # osm | user
+    osm_id: Mapped[str | None] = mapped_column(String, index=True)
+    name: Mapped[str] = mapped_column(String, index=True)
+    amenity: Mapped[str] = mapped_column(String, default="restaurant")
+    cuisine: Mapped[str | None] = mapped_column(String)
+    diet_veg: Mapped[str] = mapped_column(String, default="unknown")  # only | yes | no | unknown
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    district_code: Mapped[str | None] = mapped_column(String, index=True)
+    opening_hours: Mapped[str | None] = mapped_column(String)
+    base_score: Mapped[float] = mapped_column(Float, default=0.0)
+
+    @property
+    def elevation_m(self) -> float | None:
+        return None
+
+
 class UserList(Base):
     __tablename__ = "user_list"
 
@@ -151,6 +172,21 @@ class HttpCache(Base):
     body: Mapped[str] = mapped_column(Text)
     fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ItineraryMeal(Base):
+    __tablename__ = "itinerary_meal"
+    __table_args__ = (UniqueConstraint("itinerary_id", "day_index"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    itinerary_id: Mapped[int] = mapped_column(ForeignKey("itinerary.id"), index=True)
+    day_index: Mapped[int] = mapped_column(Integer)
+    eatery_id: Mapped[int | None] = mapped_column(ForeignKey("eatery.id"), nullable=True)
+    source: Mapped[str] = mapped_column(String, default="auto")  # auto | manual
+    diet_match: Mapped[str] = mapped_column(String, default="n/a")  # tagged | unverified | n/a
+    alternatives: Mapped[str | None] = mapped_column(Text)  # JSON list of eatery ids
+    snack_needed: Mapped[bool] = mapped_column(Boolean, default=False)
+    snack_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class ItineraryEvent(Base):

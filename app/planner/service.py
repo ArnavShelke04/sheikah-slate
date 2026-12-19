@@ -11,13 +11,14 @@ from datetime import datetime, timedelta
 from shapely.geometry import LineString, shape
 from sqlalchemy.orm import Session
 
-from app.models import Itinerary, ItineraryEvent, ItineraryStop, Place
+from app.models import Itinerary, ItineraryEvent, ItineraryMeal, ItineraryStop, Place
 from app.planner.candidates import select_candidates
 from app.planner.hours import (
     load_time_rules,
     pace_settings,
     visit_start_windows,
 )
+from app.planner.meals import load_meal_rules
 from app.planner.optimizer import (
     NotIncluded,
     PlanRequest,
@@ -442,6 +443,7 @@ def _metadata_json(bundle: PlanBundle) -> str:
                 "daily_start": bundle.request.daily_start,
                 "daily_end": bundle.request.daily_end,
                 "transport_mode": bundle.request.transport_mode,
+                "diet": bundle.request.diet,
             },
             "notices": list(bundle.result.notices),
         }
@@ -476,6 +478,28 @@ def save_new_itinerary(session: Session, bundle: PlanBundle) -> Itinerary:
     stops = _stop_rows(bundle, itinerary.id)
     session.add_all(stops)
     session.flush()
+
+    from app.planner.meals import apply_meal_plan, meal_plan_for_itinerary
+
+    time_rules = load_time_rules()
+    days = _build_days(req, time_rules)
+    place_ids = {int(stop.place_id) for stop in stops}
+    places_by_id = {
+        int(p.id): p
+        for p in session.query(Place).filter(Place.id.in_(place_ids)).all()
+    } if place_ids else {}
+    planned, _ = meal_plan_for_itinerary(
+        session,
+        itinerary,
+        request=req,
+        days=days,
+        stops=stops,
+        places_by_id=places_by_id,
+        hazards=load_hazard_states(session),
+        risk_rules=load_rules(),
+        meal_rules=load_meal_rules(),
+    )
+    apply_meal_plan(session, itinerary.id, planned)
     snapshot = plan_snapshot(session, itinerary)
     session.add(
         ItineraryEvent(
@@ -523,6 +547,12 @@ def plan_snapshot(session: Session, itinerary: Itinerary) -> dict:
         .order_by(ItineraryStop.seq)
         .all()
     )
+    meals = (
+        session.query(ItineraryMeal)
+        .filter(ItineraryMeal.itinerary_id == itinerary.id)
+        .order_by(ItineraryMeal.day_index)
+        .all()
+    )
     return {
         "version": itinerary.version,
         "status": itinerary.status,
@@ -536,6 +566,16 @@ def plan_snapshot(session: Session, itinerary: Itinerary) -> dict:
                 "frozen": bool(s.frozen),
             }
             for s in stops
+        ],
+        "meals": [
+            {
+                "day_index": m.day_index,
+                "eatery_id": m.eatery_id,
+                "source": m.source,
+                "diet_match": m.diet_match,
+                "snack_needed": bool(m.snack_needed),
+            }
+            for m in meals
         ],
     }
 
@@ -580,6 +620,31 @@ def itinerary_response(session: Session, itinerary: Itinerary) -> dict:
         )
     not_included = json.loads(itinerary.not_included) if itinerary.not_included else []
     notices = metadata.get("notices", [])
+    plan_request = PlanRequest(
+        base_lat=itinerary.base_lat,
+        base_lon=itinerary.base_lon,
+        start_ts=itinerary.start_ts,
+        end_ts=itinerary.end_ts,
+        interests=tuple(json.loads(itinerary.interests) if itinerary.interests else []),
+        pace=itinerary.pace,
+        must_visit_ids=tuple(request_meta.get("must_visit_ids", [])),
+        max_daily_drive_seconds=int(request_meta.get("max_daily_drive_seconds", 8 * 3600)),
+        daily_start=request_meta.get("daily_start", "09:00"),
+        daily_end=request_meta.get("daily_end", "19:00"),
+        transport_mode=request_meta.get("transport_mode", "car"),
+        diet=request_meta.get("diet", "any"),
+    )
+    days = _build_days(plan_request, load_time_rules())
+    from app.planner.meals import build_meal_outs
+
+    meals = build_meal_outs(
+        session,
+        itinerary,
+        request=plan_request,
+        days=days,
+        stops=stops,
+        places_by_id=places,
+    )
     return {
         "id": itinerary.id,
         "version": itinerary.version,
@@ -601,4 +666,5 @@ def itinerary_response(session: Session, itinerary: Itinerary) -> dict:
         "legs": metadata.get("legs", []),
         "not_included": not_included,
         "notices": notices,
+        "meals": meals,
     }

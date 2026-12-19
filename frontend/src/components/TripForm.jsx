@@ -9,6 +9,12 @@ const INTERESTS = [
   ['waterfall', 'Waterfalls'],
 ]
 
+const DIETS = [
+  ['any', 'Any'],
+  ['veg', 'Veg'],
+  ['non_veg', 'Non-veg'],
+]
+
 const MODES = [
   ['car', 'Car'],
   ['van', 'Van'],
@@ -30,7 +36,7 @@ export default function TripForm(props) {
     base, hotelQuery, setHotelQuery, hotelResults, onPickHotel, onPickPreset,
     startDate, setStartDate, endDate, setEndDate, transportMode, setTransportMode,
     placeQuery, setPlaceQuery, placeResults, onPickStop, selectedPlaces, onRemovePlace,
-    interests, onToggleInterest, dailyStart, setDailyStart, dailyEnd, setDailyEnd,
+    interests, onToggleInterest, diet, setDiet, dailyStart, setDailyStart, dailyEnd, setDailyEnd,
     pace, setPace, maxDrive, setMaxDrive, onSubmit, submitting, status,
   } = props
 
@@ -190,6 +196,27 @@ export default function TripForm(props) {
               <span>{label}</span>
             </label>
           ))}
+        </div>
+        <div className="diet-block">
+          <p className="card-label">Lunch preference</p>
+          <div className="diet-grid" role="radiogroup" aria-label="Lunch diet preference">
+            {DIETS.map(([value, label]) => (
+              <label className="diet-chip" key={value}>
+                <input
+                  type="radio"
+                  name="diet"
+                  value={value}
+                  checked={diet === value}
+                  onChange={() => setDiet(value)}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          <p className="hint">
+            We suggest a lunch stop near your midday route. Untagged places are shown as
+            “veg options unverified”.
+          </p>
         </div>
       </section>
 

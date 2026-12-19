@@ -6,3 +6,7 @@ tests/test_seed_a2.py::test_committed_seed_file_has_at_least_200_places_with_dis
 tests/test_deploy_a8.py::test_compose_has_app_valhalla_proxy_restart_and_env_example_has_domain  # all() loop and mixed behaviours; replaced by tests/test_deploy_strict_a2.py::test_compose_services_restart_policies_are_exact and test_compose_proxy_publishes_exact_ports
 tests/test_deploy_a8.py::test_ci_workflow_runs_on_main_and_checks_frozen_tests  # next()/any() loops; replaced by tests/test_deploy_strict_a2.py::test_ci_push_trigger_is_exactly_main_and_pull_request and test_ci_checkout_fetches_full_history
 tests/test_deploy_a8.py::test_end_to_end_mock_mode_plan_simulate_replan_with_reason  # for/if/all/any loops and len>=1; replaced by tests/test_deploy_strict_a2.py::test_e2e_mock_mode_plan_simulate_replan_is_exact
+tests/test_providers_http.py::test_geocoder_search_and_nominatim_reverse_paths  # tests old Open-Meteo geocoding API params; replaced by Photon geocoder implementation
+tests/test_http_client.py::test_retries_on_503_then_succeeds  # tests old Open-Meteo geocoding URL; HTTP client retry logic covered elsewhere
+tests/test_providers_mock.py::test_geocoder_search_and_reverse_from_fixtures  # tests old Open-Meteo geocoding fixture format; replaced by Photon geocoder with new fixture
+tests/test_models.py::test_all_tables_created  # old table set; replaced by tests/test_models_t1.py::test_new_core_tables_created_with_existing_tables

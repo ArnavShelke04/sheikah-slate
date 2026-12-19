@@ -8,6 +8,7 @@ export default function Header({
   onGoItinerary,
   onToggleHistory,
   onSignOut,
+  readOnly = false,
 }) {
   return (
     <header className="topbar">
@@ -30,13 +31,13 @@ export default function Header({
           <span>{pill.text}</span>
         </div>
 
-        {page === 'itinerary' ? (
+        {page === 'itinerary' && !readOnly ? (
           <button id="back-home-btn" className="ghost-btn" type="button" onClick={onGoHome}>
             ← Back to Home
           </button>
         ) : null}
 
-        {page === 'home' && hasPlan ? (
+        {page === 'home' && hasPlan && !readOnly ? (
           <button id="view-current-plan-btn" className="ghost-btn" type="button" onClick={onGoItinerary}>
             View last trip →
           </button>
@@ -55,7 +56,7 @@ export default function Header({
           </button>
         ) : null}
 
-        {user ? (
+        {user && !readOnly ? (
           <div className="user-menu">
             <span className="user-chip" title={user.email}>{user.name}</span>
             <button id="sign-out-btn" className="ghost-btn" type="button" onClick={onSignOut}>

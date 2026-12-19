@@ -41,6 +41,7 @@ class PlanRequest:
     daily_start: str = "09:00"
     daily_end: str = "19:00"
     transport_mode: str = "car"
+    diet: str = "any"
 
 
 @dataclass(frozen=True)

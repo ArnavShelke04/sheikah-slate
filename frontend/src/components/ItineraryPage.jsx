@@ -15,6 +15,7 @@ export default function ItineraryPage({
   setPickMode,
   onMapPickHotel,
   onMapPickStop,
+  onMapPickMeal,
   onReplanFromMap,
   replanning,
   mapDirty,
@@ -22,6 +23,11 @@ export default function ItineraryPage({
   history,
   onCloseHistory,
   onBackHome,
+  readOnly = false,
+  user = null,
+  onChangeMeal,
+  mealPickCoords,
+  onStartMealPick,
 }) {
   const mapRef = useRef(null)
   const mapObj = useRef(null)
@@ -42,7 +48,9 @@ export default function ItineraryPage({
     if (!mapRef.current || mapObj.current) return
     let map
     try {
-      map = L.map(mapRef.current, { zoomControl: true }).setView([base.lat, base.lon], 9)
+      const initialLat = Number.isFinite(Number(base?.lat)) ? Number(base.lat) : 30.3165
+      const initialLon = Number.isFinite(Number(base?.lon)) ? Number(base.lon) : 78.0322
+      map = L.map(mapRef.current, { zoomControl: true }).setView([initialLat, initialLon], 9)
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 18,
         attribution: '© OpenStreetMap contributors',
@@ -61,10 +69,13 @@ export default function ItineraryPage({
         const lat = Number(e.latlng.lat)
         const lon = Number(e.latlng.lng)
         if (pickModeRef.current === 'hotel') {
-          onMapPickHotel(lat, lon)
+          if (onMapPickHotel) onMapPickHotel(lat, lon)
           setPickMode('none')
         } else if (pickModeRef.current === 'stop') {
-          onMapPickStop(lat, lon)
+          if (onMapPickStop) onMapPickStop(lat, lon)
+        } else if (pickModeRef.current === 'meal') {
+          if (onMapPickMeal) onMapPickMeal(lat, lon)
+          setPickMode('none')
         }
       })
       mapObj.current = map
@@ -86,14 +97,20 @@ export default function ItineraryPage({
   useEffect(() => {
     const map = mapObj.current
     if (!map) return
-    if (baseMarkerRef.current) baseMarkerRef.current.remove()
+    if (baseMarkerRef.current) {
+      baseMarkerRef.current.remove()
+      baseMarkerRef.current = null
+    }
+    if (readOnly || !Number.isFinite(Number(base?.lat)) || !Number.isFinite(Number(base?.lon))) {
+      return
+    }
     baseMarkerRef.current = L.marker([base.lat, base.lon], {
       title: base.label,
       icon: dotIcon('#1f5c4e', 18),
     })
       .addTo(map)
       .bindPopup(base.label)
-  }, [base])
+  }, [base, readOnly])
 
   useEffect(() => {
     const map = mapObj.current
@@ -151,7 +168,13 @@ export default function ItineraryPage({
         .bindPopup(popup)
     })
 
-    bounds.push([plan.base_lat, plan.base_lon])
+    if (
+      !readOnly &&
+      Number.isFinite(Number(plan.base_lat)) &&
+      Number.isFinite(Number(plan.base_lon))
+    ) {
+      bounds.push([Number(plan.base_lat), Number(plan.base_lon)])
+    }
     try {
       if (bounds.length === 1) {
         map.setView(bounds[0], 10)
@@ -168,20 +191,26 @@ export default function ItineraryPage({
       <aside className="panel trip-panel" aria-label="Generated itinerary">
         <div className="itinerary-topbar">
           <div>
-            <p className="section-kicker">Step 2 · Route &amp; schedule</p>
-            <h2 className="itinerary-title">{base.label}</h2>
+            <p className="section-kicker">
+              {readOnly ? 'Shared trip · Read-only' : 'Step 2 · Route & schedule'}
+            </p>
+            <h2 className="itinerary-title">
+              {readOnly ? 'Shared itinerary' : base.label}
+            </h2>
           </div>
-          <button
-            id="panel-back-home"
-            type="button"
-            className="ghost-btn"
-            onClick={onBackHome}
-          >
-            ← New search
-          </button>
+          {!readOnly ? (
+            <button
+              id="panel-back-home"
+              type="button"
+              className="ghost-btn"
+              onClick={onBackHome}
+            >
+              ← New search
+            </button>
+          ) : null}
         </div>
 
-        {mapDirty ? (
+        {mapDirty && !readOnly ? (
           <div className="replan-bar">
             <span>Map pins updated.</span>
             <button
@@ -201,6 +230,11 @@ export default function ItineraryPage({
           highlights={highlights}
           prevStops={prevStops}
           onBackHome={onBackHome}
+          readOnly={readOnly}
+          user={user}
+          onChangeMeal={onChangeMeal}
+          mealPickCoords={mealPickCoords}
+          onStartMealPick={onStartMealPick}
         />
       </aside>
 
@@ -213,27 +247,33 @@ export default function ItineraryPage({
                 ? 'Click anywhere on the map to move your base hotel.'
                 : pickMode === 'stop'
                   ? 'Click the map to add a custom must-visit stop.'
-                  : 'District shading reflects live alerts and forecast risk levels.'}
+                  : pickMode === 'meal'
+                    ? 'Click the map to place your chosen restaurant.'
+                    : readOnly
+                      ? 'Live route and district risk, view only.'
+                      : 'District shading reflects live alerts and forecast risk levels.'}
             </p>
           </div>
-          <div className="map-tools">
-            <button
-              id="pick-hotel-map"
-              type="button"
-              className={`mini-btn ${pickMode === 'hotel' ? 'active' : ''}`}
-              onClick={() => setPickMode(pickMode === 'hotel' ? 'none' : 'hotel')}
-            >
-              Move base on map
-            </button>
-            <button
-              id="pick-stop-map"
-              type="button"
-              className={`mini-btn ${pickMode === 'stop' ? 'active' : ''}`}
-              onClick={() => setPickMode(pickMode === 'stop' ? 'none' : 'stop')}
-            >
-              Add stop on map
-            </button>
-          </div>
+          {!readOnly ? (
+            <div className="map-tools">
+              <button
+                id="pick-hotel-map"
+                type="button"
+                className={`mini-btn ${pickMode === 'hotel' ? 'active' : ''}`}
+                onClick={() => setPickMode(pickMode === 'hotel' ? 'none' : 'hotel')}
+              >
+                Move base on map
+              </button>
+              <button
+                id="pick-stop-map"
+                type="button"
+                className={`mini-btn ${pickMode === 'stop' ? 'active' : ''}`}
+                onClick={() => setPickMode(pickMode === 'stop' ? 'none' : 'stop')}
+              >
+                Add stop on map
+              </button>
+            </div>
+          ) : null}
         </div>
 
         <div

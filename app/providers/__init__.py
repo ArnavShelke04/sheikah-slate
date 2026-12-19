@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from app.config import Settings, get_settings
 from app.providers.alerts_sachet import SachetAlertProvider
 from app.providers.http import HttpClient
-from app.providers.osm_geocode import OpenMeteoGeocoder
+from app.providers.osm_geocode import PhotonGeocoder
 from app.providers.osm_overpass import OverpassPoiProvider
 from app.providers.weather_openmeteo import OpenMeteoWeatherProvider
 
@@ -15,7 +15,7 @@ class Providers:
     alerts: SachetAlertProvider
     weather: OpenMeteoWeatherProvider
     pois: OverpassPoiProvider
-    geocoder: OpenMeteoGeocoder
+    geocoder: PhotonGeocoder
     http: HttpClient
 
     async def aclose(self) -> None:
@@ -30,6 +30,6 @@ def build_providers(settings: Settings | None = None) -> Providers:
         alerts=SachetAlertProvider(http, mock_mode=mock),
         weather=OpenMeteoWeatherProvider(http, mock_mode=mock, settings=settings),
         pois=OverpassPoiProvider(http, mock_mode=mock, settings=settings),
-        geocoder=OpenMeteoGeocoder(http, mock_mode=mock, settings=settings),
+        geocoder=PhotonGeocoder(http, mock_mode=mock, settings=settings),
         http=http,
     )

@@ -41,23 +41,34 @@ def _parse_hhmm(value: str) -> int:
     return hour * 60 + minute
 
 
-def parse_opening_hours(value: str | None) -> list[tuple[int, int]]:
-    """Parse comma-separated HH:MM-HH:MM ranges; fallback 09:00-18:00."""
-    fallback = [(DEFAULT_OPEN_MINUTES, DEFAULT_CLOSE_MINUTES)]
-    if not value or not str(value).strip():
-        return fallback
+DEFAULT_OPENING_HOURS = "09:00-18:00"
+
+
+def _parse_ranges(value: str) -> list[tuple[int, int]] | None:
     ranges: list[tuple[int, int]] = []
     try:
-        for chunk in str(value).split(","):
+        for chunk in value.split(","):
             start_text, end_text = chunk.strip().split("-", 1)
             start = _parse_hhmm(start_text)
             end = _parse_hhmm(end_text)
             if end <= start:
-                return fallback
+                return None
             ranges.append((start, end))
     except (ValueError, AttributeError):
-        return fallback
-    return ranges or fallback
+        return None
+    return ranges or None
+
+
+def parse_opening_hours(value: str | None, fallback: str | None = None) -> list[tuple[int, int]]:
+    """Parse comma-separated HH:MM-HH:MM ranges; fallback 09:00-18:00 by default."""
+    fallback_text = fallback or DEFAULT_OPENING_HOURS
+    fallback_ranges = _parse_ranges(fallback_text) or [
+        (DEFAULT_OPEN_MINUTES, DEFAULT_CLOSE_MINUTES)
+    ]
+    if not value or not str(value).strip():
+        return fallback_ranges
+    parsed = _parse_ranges(str(value))
+    return parsed or fallback_ranges
 
 
 def _midnight(day: date) -> datetime:

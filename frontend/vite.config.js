@@ -13,6 +13,8 @@ export default defineConfig({
     proxy: {
       '/auth': 'http://localhost:8000',
       '/itineraries': 'http://localhost:8000',
+      '/eateries': 'http://localhost:8000',
+      '/shared': 'http://localhost:8000',
       '/geocode': 'http://localhost:8000',
       '/places': 'http://localhost:8000',
       '/risk': 'http://localhost:8000',

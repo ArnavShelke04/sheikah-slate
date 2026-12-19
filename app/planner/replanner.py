@@ -19,7 +19,14 @@ from app.api.schemas import (
     RiskChangedEvent,
 )
 from app.events import RiskChanged
-from app.models import Itinerary, ItineraryEvent, ItineraryStop, Place
+from app.models import (
+    Eatery,
+    Itinerary,
+    ItineraryEvent,
+    ItineraryMeal,
+    ItineraryStop,
+    Place,
+)
 from app.planner.candidates import Candidate
 from app.planner.hours import load_time_rules, pace_settings, visit_start_windows
 from app.planner.notifications import PlanEventHub
@@ -195,6 +202,28 @@ def affected_itineraries(
             continue
         if leg_intersects_level3(itinerary, stops, level3, tree, now):
             affected.append(itinerary)
+            continue
+        meals = (
+            session.query(ItineraryMeal)
+            .filter(
+                ItineraryMeal.itinerary_id == itinerary.id,
+                ItineraryMeal.eatery_id.isnot(None),
+            )
+            .all()
+        )
+        if not meals:
+            continue
+        request = _request_from_itinerary(itinerary)
+        days = {day.index: day for day in _build_days(request, load_time_rules())}
+        rules = load_rules()
+        for meal in meals:
+            eatery = session.get(Eatery, meal.eatery_id)
+            day = days.get(meal.day_index)
+            if eatery is None or day is None or day.lunch_start is None:
+                continue
+            if risk_at(eatery, day.lunch_start, hazards, rules).status == "blocked":
+                affected.append(itinerary)
+                break
     return affected
 
 
@@ -293,6 +322,7 @@ def _request_from_itinerary(itinerary: Itinerary) -> PlanRequest:
         daily_start=req.get("daily_start", "09:00"),
         daily_end=req.get("daily_end", "19:00"),
         transport_mode=req.get("transport_mode", "car"),
+        diet=req.get("diet", "any"),
     )
 
 
@@ -692,9 +722,39 @@ class Replanner:
             ]
         )
         new_sig = _material_signature(new_stops)
-        material = old_sig != new_sig
+        stops_changed = old_sig != new_sig
+        from app.planner.meals import (
+            apply_meal_plan,
+            load_meal_rules,
+            meal_rows_for_itinerary,
+            meal_rows_match,
+            plan_meals,
+        )
+
+        existing_meals = meal_rows_for_itinerary(session, itinerary_id)
+        planned_meals, meal_reasons = plan_meals(
+            request=request,
+            days=_build_days(request, time_rules),
+            stops=new_stops,
+            places_by_id=places,
+            eateries=session.query(Eatery).order_by(Eatery.id).all(),
+            hazards=hazards,
+            risk_rules=self.rules,
+            time_rules=time_rules,
+            meal_rules=load_meal_rules(),
+            existing=existing_meals,
+            preserve_manual=True,
+        )
+        meals_differ = not meal_rows_match(planned_meals, existing_meals)
+        meals_changed = (bool(existing_meals) and meals_differ) or (
+            stops_changed and planned_meals != []
+        )
+        material = stops_changed or meals_changed
         if not material:
             # Persist only new frozen markers; no version/event/plan_updated.
+            if meals_differ and planned_meals:
+                apply_meal_plan(session, itinerary_id, planned_meals)
+                session.commit()
             self._persist_frozen(session, itinerary_id, original_frozen)
             return False
 
@@ -791,6 +851,11 @@ class Replanner:
                 )
             )
         session.flush()
+        if planned_meals:
+            apply_meal_plan(session, itinerary_id, planned_meals)
+        event_reason = outcome.reason
+        if meal_reasons:
+            event_reason = "; ".join([outcome.reason, *meal_reasons])
         after = plan_snapshot(session, itinerary)
         session.add(
             ItineraryEvent(
@@ -799,7 +864,7 @@ class Replanner:
                 trigger=trigger,
                 before=json.dumps(before),
                 after=json.dumps(after),
-                reason=outcome.reason,
+                reason=event_reason,
             )
         )
         session.commit()
@@ -810,7 +875,7 @@ class Replanner:
                 NoSafePlanEvent(
                     itinerary_id=itinerary_id,
                     version=itinerary.version,
-                    reason=outcome.reason,
+                    reason=event_reason,
                 ).model_dump(),
             )
         else:
@@ -820,7 +885,7 @@ class Replanner:
                 PlanUpdatedEvent(
                     itinerary_id=itinerary_id,
                     version=itinerary.version,
-                    reason=outcome.reason,
+                    reason=event_reason,
                     added_place_ids=sorted(added_ids),
                     removed_place_ids=sorted(removed_ids),
                 ).model_dump(),
@@ -1464,6 +1529,7 @@ class Replanner:
                         daily_start=request.daily_start,
                         daily_end=request.daily_end,
                         transport_mode=request.transport_mode,
+                        diet=request.diet,
                     )
                 )
             next_day = last.arrive_ts.date() + timedelta(days=1)

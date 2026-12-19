@@ -1,15 +1,15 @@
-"""Geocoding: Open-Meteo search, Nominatim reverse fallback behind the rate limiter."""
+"""Geocoding: Photon search, Nominatim reverse fallback behind the rate limiter."""
 
 from app.config import Settings, get_settings
 from app.providers.base import GeoResult
 from app.providers.fixtures import load_fixture
 from app.providers.http import HttpClient
 
-GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
+GEOCODING_URL = "https://photon.komoot.io/api"
 NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
 
 
-class OpenMeteoGeocoder:
+class PhotonGeocoder:
     def __init__(
         self,
         http: HttpClient | None = None,
@@ -28,22 +28,26 @@ class OpenMeteoGeocoder:
             payload = load_fixture("geocoding_search.json")
         else:
             assert self.http is not None
-            params = {"name": q, "count": limit, "language": "en", "format": "json"}
+            params = {"q": q, "limit": limit, "lang": "en"}
             payload = await self.http.get_json(GEOCODING_URL, params=params, cache_ttl=86400)
 
         results: list[GeoResult] = []
-        for item in payload.get("results") or []:
-            if item.get("latitude") is None or item.get("longitude") is None:
+        for feature in payload.get("features") or []:
+            props = feature.get("properties") or {}
+            geom = feature.get("geometry") or {}
+            coords = geom.get("coordinates") or []
+            if len(coords) < 2:
                 continue
+            lon, lat = coords[0], coords[1]
             results.append(
                 GeoResult(
-                    name=item.get("name") or q,
-                    lat=float(item["latitude"]),
-                    lon=float(item["longitude"]),
-                    country=item.get("country"),
-                    admin1=item.get("admin1"),
-                    elevation_m=item.get("elevation"),
-                    timezone=item.get("timezone"),
+                    name=props.get("name") or q,
+                    lat=float(lat),
+                    lon=float(lon),
+                    country=props.get("country"),
+                    admin1=props.get("state"),
+                    elevation_m=None,
+                    timezone=None,
                 )
             )
         return results
@@ -73,3 +77,7 @@ class OpenMeteoGeocoder:
             country=address.get("country"),
             admin1=address.get("state"),
         )
+
+
+# Backward compatibility alias for existing tests
+OpenMeteoGeocoder = PhotonGeocoder

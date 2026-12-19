@@ -1076,3 +1076,450 @@ footer a {
     padding: 1.2rem;
   }
 }
+
+/* Diet selector */
+.diet-block {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed var(--line);
+}
+
+.diet-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.diet-chip {
+  margin: 0;
+  cursor: pointer;
+}
+
+.diet-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.diet-chip span {
+  display: inline-block;
+  padding: 0.48rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.diet-chip input:checked + span {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #ffffff;
+}
+
+.diet-chip input:focus-visible + span {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+
+/* Lunch / snack card */
+.meal-card {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.8rem;
+  margin-top: 0.5rem;
+  border-radius: 12px;
+  border: 1px solid #c9ded4;
+  background: linear-gradient(180deg, #f6fbf8 0%, #ffffff 100%);
+  align-items: flex-start;
+}
+
+.meal-card.snack {
+  border-color: #ead3a4;
+  background: #fffaf0;
+}
+
+.meal-time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 3.4rem;
+  flex-shrink: 0;
+}
+
+.meal-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.meal-time-text {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--forest);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.meal-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.meal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.meal-kicker {
+  margin: 0;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--forest);
+}
+
+.meal-title {
+  margin: 0.1rem 0 0;
+  font-weight: 700;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.meal-meta {
+  margin-top: 0.2rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.meal-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
+.diet-badge {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.diet-badge.verified {
+  background: #e6f5ee;
+  color: #1d7a52;
+}
+
+.diet-badge.unverified {
+  background: #f6e7cf;
+  color: #84590a;
+}
+
+.chip.meal-source.manual {
+  background: var(--forest-soft);
+  color: var(--forest);
+}
+
+.chip.meal-source.auto {
+  background: #eef0ec;
+  color: var(--muted);
+}
+
+.meal-tip {
+  margin: 0.45rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.7);
+  border-left: 3px solid #d8b878;
+  padding: 0.35rem 0.55rem;
+  border-radius: 4px;
+}
+
+.meal-card.snack .meal-tip {
+  color: #72510b;
+}
+
+.meal-actions {
+  margin-top: 0.5rem;
+}
+
+.meal-change-panel {
+  margin-top: 0.75rem;
+  padding: 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.meal-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+}
+
+.text-btn {
+  border: 0;
+  background: transparent;
+  color: var(--forest);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.15rem 0.2rem;
+}
+
+.text-btn:hover {
+  text-decoration: underline;
+}
+
+.meal-panel-label {
+  margin: 0 0 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.meal-option-list {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.meal-option,
+.meal-results li button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  cursor: pointer;
+}
+
+.meal-option:hover,
+.meal-results li button:hover {
+  border-color: var(--forest);
+  background: var(--forest-soft);
+}
+
+.meal-option:disabled,
+.meal-results li button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.meal-option-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.meal-option-meta {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.meal-results {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.meal-results li button span:first-child {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.custom-eatery-form {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--line);
+}
+
+.custom-eatery-form input {
+  padding: 0.55rem 0.65rem;
+  font-size: 0.82rem;
+}
+
+.custom-form-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.meal-panel-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.meal-error {
+  margin: 0.4rem 0 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: 8px;
+  background: #f9e7e5;
+  border: 1px solid #e4b4ae;
+  color: var(--blocked);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* Share */
+.share-panel {
+  margin-top: 0.75rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+}
+
+.share-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.share-lead {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.share-body {
+  margin-top: 0.75rem;
+  padding-top: 0.7rem;
+  border-top: 1px dashed var(--line);
+}
+
+.share-link-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.share-link-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.mini-btn.danger {
+  background: #f9e7e5;
+  border-color: #e4b4ae;
+  color: var(--blocked);
+}
+
+.mini-btn.danger:hover {
+  background: #f4d6d2;
+}
+
+.share-notice {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: var(--forest);
+  font-weight: 600;
+}
+
+/* Shared read-only view */
+.shared-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: var(--forest);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.shared-banner-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9de2c3;
+  flex-shrink: 0;
+}
+
+.meals-advanced {
+  margin-top: 1rem;
+}
+
+.meal-advanced-row {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.meal-advanced-row:last-child {
+  border-bottom: 0;
+}
+
+.meal-advanced-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+}
+
+.meal-advanced-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.shared-error-shell {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 2.5rem 1.25rem;
+}
+
+.shared-error-card {
+  width: 100%;
+  max-width: 520px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 2rem;
+  box-shadow: var(--shadow);
+}
+
+@media (max-width: 560px) {
+  .meal-card {
+    flex-direction: column;
+  }
+
+  .meal-time {
+    flex-direction: row;
+    min-width: 0;
+  }
+
+  .share-link-row {
+    flex-wrap: wrap;
+  }
+
+  .share-link-row input {
+    flex-basis: 100%;
+  }
+}

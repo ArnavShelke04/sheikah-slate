@@ -138,6 +138,13 @@ def seed_places_from_file(session: Session, path: Path, *, dedupe_radius_m: floa
     return added
 
 
+def seed_eateries_from_file(session, path, *, dedupe_radius_m: float = 50.0) -> int:
+    """Compatibility wrapper; eatery seeding lives in app.api.eateries."""
+    from app.api.eateries import seed_eateries_from_file as _seed
+
+    return _seed(session, path, dedupe_radius_m=dedupe_radius_m)
+
+
 @router.get("/places", response_model=list[PlaceOut])
 def list_places(
     session: DbSession,

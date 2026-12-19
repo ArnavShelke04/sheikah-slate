@@ -15,7 +15,7 @@ from app.config import BASE_DIR, DATA_DIR, get_settings
 from app.db import get_session_factory, init_db
 from app.events import bus
 from app.jobs import RiskPoller
-from app.models import Place
+from app.models import Eatery, Place
 from app.providers import build_providers
 from app.providers.routing_estimated import build_routing_provider
 from app.risk.districts import get_district_index, store_districts
@@ -43,6 +43,12 @@ async def lifespan(app: FastAPI):
 
             added = seed_places_from_file(session, seed_path)
             log.info("Loaded %d seed places from %s", added, seed_path)
+        eatery_path = DATA_DIR / "demo_eateries.json"
+        if eatery_path.exists() and session.query(Eatery).count() == 0:
+            from app.api.eateries import seed_eateries_from_file
+
+            added_eateries = seed_eateries_from_file(session, eatery_path)
+            log.info("Loaded %d demo eateries from %s", added_eateries, eatery_path)
         hysteresis = Hysteresis.load_from_session(session)
 
     providers = build_providers(settings)

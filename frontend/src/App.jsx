@@ -4,16 +4,20 @@ import LoginPage from './components/LoginPage'
 import HomePage from './components/HomePage'
 import ItineraryPage from './components/ItineraryPage'
 import {
+  changeMeal,
   createCustomPlace,
   createItinerary,
   fetchEvents,
   fetchItineraries,
   fetchItinerary,
   fetchMe,
+  fetchShared,
+  fetchSharedEvents,
   logoutUser,
   searchGeocode,
   setAccessToken,
   setUnauthorizedHandler,
+  sharedStreamUrl,
 } from './lib/api'
 import { isoLocal, todayOffset } from './lib/time'
 
@@ -30,9 +34,17 @@ function loadCachedUser() {
   }
 }
 
+function shareTokenFromUrl() {
+  if (typeof window === 'undefined') return ''
+  return new URLSearchParams(window.location.search).get('share') || ''
+}
+
 export default function App() {
+  const [shareToken] = useState(shareTokenFromUrl)
   const [user, setUser] = useState(loadCachedUser)
-  const [page, setPage] = useState(() => (loadCachedUser() ? 'home' : 'login'))
+  const [page, setPage] = useState(() =>
+    shareTokenFromUrl() ? 'itinerary' : loadCachedUser() ? 'home' : 'login',
+  )
   const [savedTrips, setSavedTrips] = useState([])
 
   const [base, setBase] = useState({ lat: 30.3165, lon: 78.0322, label: 'Dehradun' })
@@ -45,6 +57,7 @@ export default function App() {
   const [endDate, setEndDate] = useState(todayOffset(3))
   const [transportMode, setTransportMode] = useState('car')
   const [interests, setInterests] = useState(new Set(['viewpoint']))
+  const [diet, setDiet] = useState('any')
   const [pace, setPace] = useState('normal')
   const [dailyStart, setDailyStart] = useState('09:00')
   const [dailyEnd, setDailyEnd] = useState('19:00')
@@ -59,6 +72,8 @@ export default function App() {
   const [history, setHistory] = useState([])
   const [historyOpen, setHistoryOpen] = useState(false)
   const [highlights, setHighlights] = useState({ added: [], removed: [] })
+  const [sharedError, setSharedError] = useState('')
+  const [mealPickTarget, setMealPickTarget] = useState(null)
 
   const eventSourceRef = useRef(null)
   const pollTimerRef = useRef(null)
@@ -98,6 +113,34 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (shareToken) {
+      let cancelled = false
+      setUnauthorizedHandler(null)
+      async function loadShared() {
+        setPill({ text: 'Loading shared trip…', tone: 'live' })
+        try {
+          const p = await fetchShared(shareToken)
+          if (cancelled) return
+          applyPlan(p, { clearHighlights: true })
+          setSharedError('')
+          setPill({ text: `Shared trip #${p.id} · view only`, tone: 'live' })
+          openStream(p.id)
+          await loadHistory(p.id)
+        } catch (err) {
+          if (!cancelled) {
+            setSharedError(err.message || 'Shared itinerary not found')
+            setPill({ text: 'Link unavailable', tone: 'warn' })
+          }
+        }
+      }
+      loadShared()
+      return () => {
+        cancelled = true
+        closeStream()
+        stopPolling()
+      }
+    }
+
     setUnauthorizedHandler(() => {
       clearSessionState()
     })
@@ -267,10 +310,15 @@ export default function App() {
   async function loadHistory(id) {
     if (!id) return
     try {
-      setHistory(((await fetchEvents(id)) || []).slice().reverse())
+      const events = shareToken ? await fetchSharedEvents(shareToken) : await fetchEvents(id)
+      setHistory((events || []).slice().reverse())
     } catch {
       /* ignore */
     }
+  }
+
+  async function fetchPlanForId(id) {
+    return shareToken ? fetchShared(shareToken) : fetchItinerary(id)
   }
 
   function closeStream() {
@@ -299,7 +347,7 @@ export default function App() {
     const current = planRef.current
     if (!current || current.id !== id) return
     try {
-      const next = await fetchItinerary(id)
+      const next = await fetchPlanForId(id)
       if (next.version === current.version) return
       const before = prevStopsRef.current
       const after = new Map((next.stops || []).map((s) => [Number(s.place_id), s]))
@@ -331,7 +379,7 @@ export default function App() {
 
   async function refreshFromEvent(id, addedIds, removedIds, reason, danger) {
     try {
-      const next = await fetchItinerary(id)
+      const next = await fetchPlanForId(id)
       applyPlan(next, { addedIds, removedIds })
       setBanner({ show: true, danger, text: reason || 'Plan updated' })
       setPill({ text: danger ? 'Attention' : 'Updated', tone: danger ? 'warn' : 'live' })
@@ -347,7 +395,8 @@ export default function App() {
       startPolling(id)
       return
     }
-    const source = new EventSource(`/itineraries/${id}/stream`)
+    const streamUrl = shareToken ? sharedStreamUrl(shareToken) : `/itineraries/${id}/stream`
+    const source = new EventSource(streamUrl)
     eventSourceRef.current = source
     source.onopen = () => {
       if (eventSourceRef.current !== source) return
@@ -440,6 +489,7 @@ export default function App() {
       daily_start: dailyStart,
       daily_end: dailyEnd,
       transport_mode: transportMode,
+      diet,
     })
     closeStream()
     stopPolling()
@@ -451,6 +501,44 @@ export default function App() {
     await loadHistory(p.id)
     await refreshSavedTrips()
     return p
+  }
+
+  async function handleMealChange(dayIndex, payload) {
+    const current = planRef.current
+    if (!current?.id) throw new Error('No itinerary loaded')
+    const updated = await changeMeal(current.id, Number(dayIndex), payload)
+    applyPlan(updated, { clearHighlights: true })
+    const meal = (updated.meals || []).find(
+      (item) => Number(item.day_index) === Number(dayIndex),
+    )
+    const dayNumber = Number(dayIndex) + 1
+    const reason = meal?.eatery
+      ? `Lunch on day ${dayNumber} changed to ${meal.eatery.name}`
+      : meal?.snack_needed
+        ? `Lunch on day ${dayNumber} reset to snack advice`
+        : `Lunch on day ${dayNumber} reset to the automatic pick`
+    setBanner({ show: true, danger: false, text: reason })
+    setPill({ text: `Plan updated to version ${updated.version}`, tone: 'live' })
+    await loadHistory(updated.id)
+    return updated
+  }
+
+  function startMealMapPick(dayIndex) {
+    setMealPickTarget({ day_index: dayIndex, lat: null, lon: null })
+    setPickMode('meal')
+    setBanner({
+      show: true,
+      danger: false,
+      text: 'Click the map to place your chosen restaurant, then finish the change form.',
+    })
+  }
+
+  function handleMapPickMeal(lat, lon) {
+    setMealPickTarget((prev) => ({
+      day_index: prev?.day_index ?? 0,
+      lat: Number(lat),
+      lon: Number(lon),
+    }))
   }
 
   async function submitTrip(e) {
@@ -534,9 +622,21 @@ export default function App() {
           if (next && plan) loadHistory(plan.id)
         }}
         onSignOut={handleSignOut}
+        readOnly={Boolean(shareToken)}
       />
 
-      {page === 'login' ? (
+      {shareToken && sharedError ? (
+        <main className="shared-error-shell" aria-label="Shared itinerary error">
+          <section className="shared-error-card">
+            <p className="section-kicker">Shared itinerary</p>
+            <h2>This shared link is not available</h2>
+            <p className="home-lead">{sharedError}</p>
+            <p className="hint">
+              The link may have been revoked, expired, or mistyped. Ask the trip owner for a new link.
+            </p>
+          </section>
+        </main>
+      ) : page === 'login' ? (
         <LoginPage onSignIn={handleSignIn} />
       ) : page === 'home' ? (
         <HomePage
@@ -564,6 +664,8 @@ export default function App() {
             onRemovePlace: (id) => setSelectedPlaces((prev) => prev.filter((p) => p.id !== id)),
             interests,
             onToggleInterest: toggleInterest,
+            diet,
+            setDiet,
             dailyStart,
             setDailyStart,
             dailyEnd,
@@ -589,6 +691,7 @@ export default function App() {
           setPickMode={setPickMode}
           onMapPickHotel={onMapPickHotel}
           onMapPickStop={onMapPickStop}
+          onMapPickMeal={handleMapPickMeal}
           onReplanFromMap={handleReplanFromMap}
           replanning={submitting}
           mapDirty={mapDirty}
@@ -600,11 +703,20 @@ export default function App() {
             setHistoryOpen(false)
             setPage('home')
           }}
+          readOnly={Boolean(shareToken)}
+          user={user}
+          onChangeMeal={handleMealChange}
+          mealPickCoords={mealPickTarget}
+          onStartMealPick={startMealMapPick}
         />
       )}
 
       <footer>
         Map data © OpenStreetMap contributors (ODbL) ·{' '}
+        <a href="https://photon.komoot.io/" target="_blank" rel="noopener">
+          Geocoding by Photon
+        </a>{' '}
+        ·{' '}
         <a href="https://open-meteo.com/" target="_blank" rel="noopener">
           Weather data by Open-Meteo.com
         </a>{' '}

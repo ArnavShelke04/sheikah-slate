@@ -4,6 +4,76 @@ Decisions and deviations from the build plan, newest first. When a requirement i
 or an API response differs from the plan, record it here and pick the simplest option that
 keeps the demo working.
 
+## A notes (Dec 19, 2026)
+
+Lunch stops, diet choice and shareable itineraries (T1-T9) on `ui-redesign`:
+
+- **Models and schema:** added `eatery` and `itinerary_meal` tables in
+  `app/models.py` and `itinerary_share` in `app/auth_db.py`; existing columns and
+  response fields are unchanged. `Eatery.elevation_m` returns `None` so existing
+  `risk_at` checks work on eateries. `Diet` accepts only `any`, `veg`, `non_veg`;
+  an unknown diet is a 422.
+- **Eatery seed and API:** `app/api/eateries.py` loads the dated
+  `data/seed/eateries_2026-12-19.json` idempotently (demo data is
+  `data/demo_eateries.json`), fills missing district codes, and serves public
+  `GET /eateries` search by lat/lon or query. `scripts/seed_eateries.py` can load
+  the committed seed or collect tile-by-tile through `HttpClient`.
+- **Meals:** `data/meal_rules.yaml` owns search radius (5 km), manual limit
+  (15 km), alternatives, default opening hours and snack/water wording. Meals
+  are post-solve annotations; the optimizer model is untouched. `diet` is stored
+  in `routing_metadata["request"]`. Unverified vegetarian/non-veg matches are
+  labelled as unverified, never promised.
+- **Sharing:** `POST/GET/DELETE /itineraries/{id}/share` require a signed-in
+  owner or admin; trips with no owner row return the exact 403 message and can
+  never be shared. Links use `secrets.token_urlsafe(24)` stored plaintext (needed
+  so the owner can copy it again), one active link per itinerary, regenerate
+  revokes the old token, and no expiry by default. Only `/shared/{token}`,
+  `/shared/{token}/events` and `/shared/{token}/stream` accept the token; it is
+  never accepted by `authorize_itinerary_access`. Unknown, revoked and expired
+  tokens return the same 404 with `Cache-Control: no-store`. The shared payload
+  is the explicit `SharedItineraryOut` whitelist and contains no owner identity
+  or internal metadata.
+- **Tests:** new files `tests/test_models_t1.py`, `test_eateries_t2.py`,
+  `test_meals_t3.py`, `test_meals_radius_exact_t3b.py`,
+  `test_replanner_meals_t4.py`, `test_change_meal_t5.py`,
+  `test_sharing_t6.py` and `test_e2e_veg_share_simulate_t9.py` cover the spec
+  table; old `test_models.py::test_all_tables_created` is superseded.
+
+## B notes (Dec 19, 2026)
+
+- **Meal picker and replanner:** `app/planner/meals.py` picks one open,
+  unblocked, diet-compatible eatery per day around the stop ending last before
+  lunch ends (or the base), deterministically by `(diet_rank, distance,
+  -base_score, id)`. Snack advice covers no match in radius, lunch not fitting,
+  and all candidates closed/blocked, always with the anchor place in the reason.
+  The replanner re-runs the picker with `preserve_manual=True`; a manual choice
+  survives while it exists, is within the manual limit of the new anchor, and is
+  not blocked at lunch. Otherwise it reverts to `auto` and appends the reason to
+  the audit event. Blocked eateries also mark an itinerary affected so
+  `/simulate` on the restaurant's district triggers a replan; version rises once.
+- **Meal change API:** `PUT /itineraries/{id}/meals/{day_index}` accepts
+  `eatery_id`, `custom_eatery` (`name`, `lat`, `lon`) or `eatery_id: null`.
+  Requires signed-in owner/admin; validates day/lunch (409 after lunch ends using
+  the injectable clock), manual distance (422) and hazard block (422) before
+  writing a custom `source="user"` eatery. A successful change bumps version by
+  exactly 1, writes one `meal_change` event with before/after snapshots and
+  publishes SSE `plan_updated`; invalid/foreign requests change nothing.
+- **UI:** `TripForm.jsx` has the lunch diet chips beside interests; `PlanView.jsx`
+  adds per-day lunch/snack cards, diet badges (`veg options unverified` where
+  relevant), the owner-only change panel (runners-up, nearby search, custom
+  eatery, map pick, reset) and a collapsible "Meals (advanced)" summary.
+  `SharePanel.jsx` provides Share, Copy and Revoke. `?share=<token>` skips the
+  login gate, renders read-only `PlanView` with the "Shared itinerary, view only"
+  banner, live stream and footer, and hides edit controls; `index.html` has the
+  `no-referrer` meta tag. Vite proxies `/eateries` and `/shared`; `web/` was
+  rebuilt from `frontend/`.
+- **Verification:** offline `pytest`, `ruff check .` and
+  `scripts/mutation_check.py` pass (including mutants for diet/radius/hours/risk/
+  snack/manual-preservation/version/ownership/share-token/revoked/owner-id);
+  Playwright verified desktop and 390px mobile plan, lunch card, change panel,
+  share read-only view, live v3 update on both owner and shared views after
+  `/simulate`, and revoke returning the shared link to its 404 state.
+
 ## A notes (Dec 18, 2026)
 
 A0-A8 implemented on branch `a/person-a` (A9 OpenTripMap skipped per team decision).

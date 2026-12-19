@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Pace = Literal["relaxed", "normal", "packed"]
+Diet = Literal["any", "veg", "non_veg"]
 
 
 class GeoResultOut(BaseModel):
@@ -148,6 +149,89 @@ class StopOut(BaseModel):
 TransportMode = Literal["car", "van", "bus", "bike", "scooter"]
 
 
+class EateryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source: str
+    osm_id: str | None = None
+    name: str
+    amenity: str = "restaurant"
+    cuisine: str | None = None
+    diet_veg: str = "unknown"
+    lat: float
+    lon: float
+    district_code: str | None = None
+    opening_hours: str | None = None
+    base_score: float = 0.0
+    distance_km: float | None = None
+
+
+class MealOut(BaseModel):
+    day_index: int
+    lunch_start: datetime | None = None
+    lunch_end: datetime | None = None
+    eatery: EateryOut | None = None
+    alternatives: list[EateryOut] = Field(default_factory=list)
+    diet: Diet = "any"
+    diet_match: str = "n/a"
+    source: str = "auto"
+    snack_needed: bool = False
+    snack_reason: str | None = None
+
+
+class CustomEateryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    lat: float
+    lon: float
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("restaurant name is required")
+        return cleaned
+
+    @field_validator("lat")
+    @classmethod
+    def _lat(cls, value: float) -> float:
+        if not -90.0 <= value <= 90.0:
+            raise ValueError("lat out of range")
+        return value
+
+    @field_validator("lon")
+    @classmethod
+    def _lon(cls, value: float) -> float:
+        if not -180.0 <= value <= 180.0:
+            raise ValueError("lon out of range")
+        return value
+
+
+class MealChangeIn(BaseModel):
+    eatery_id: int | None = None
+    custom_eatery: CustomEateryIn | None = None
+
+    @model_validator(mode="after")
+    def _one_choice(self):
+        if self.eatery_id is not None and self.custom_eatery is not None:
+            raise ValueError("provide either eatery_id or custom_eatery")
+        if not (self.model_fields_set & {"eatery_id", "custom_eatery"}):
+            raise ValueError("eatery_id or custom_eatery is required")
+        return self
+
+
+class ShareCreateIn(BaseModel):
+    regenerate: bool = False
+
+
+class ShareOut(BaseModel):
+    token: str
+    path: str
+    created_at: datetime
+    expires_at: datetime | None = None
+
+
 class ItineraryCreate(BaseModel):
     base_lat: float
     base_lon: float
@@ -160,6 +244,7 @@ class ItineraryCreate(BaseModel):
     daily_start: str = "09:00"
     daily_end: str = "19:00"
     transport_mode: TransportMode = "car"
+    diet: Diet = "any"
 
     @field_validator("start_ts", "end_ts")
     @classmethod
@@ -210,6 +295,21 @@ class ItineraryOut(BaseModel):
     legs: list[LegOut] = Field(default_factory=list)
     not_included: list[NotIncludedOut] = Field(default_factory=list)
     notices: list[str] = Field(default_factory=list)
+    meals: list[MealOut] = Field(default_factory=list)
+
+
+class SharedItineraryOut(BaseModel):
+    id: int
+    version: int
+    status: str
+    start_ts: datetime
+    end_ts: datetime
+    transport_mode: str = "car"
+    stops: list[StopOut] = Field(default_factory=list)
+    legs: list[LegOut] = Field(default_factory=list)
+    not_included: list[NotIncludedOut] = Field(default_factory=list)
+    meals: list[MealOut] = Field(default_factory=list)
+    read_only: Literal[True] = True
 
 
 class ProgressIn(BaseModel):
