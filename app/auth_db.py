@@ -67,6 +67,17 @@ class UserListOwner(AuthBase):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class ItineraryShare(AuthBase):
+    __tablename__ = "itinerary_share"
+
+    share_token: Mapped[str] = mapped_column(String, primary_key=True)
+    itinerary_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)
+    owner_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 def hash_password(password: str) -> str:
     """Hash a password using salted PBKDF2-HMAC-SHA256."""
     salt = secrets.token_bytes(16)

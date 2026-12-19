@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.auth_db import (
     ItineraryOwner,
+    ItineraryShare,
     UserAccount,
     UserListOwner,
     UserSession,
@@ -298,6 +299,34 @@ def filter_visible_list_ids(
         elif user is not None and owner_id == user.id:
             visible.add(list_id)
     return visible
+
+
+def get_or_create_itinerary_share(
+    auth_session: Session, itinerary_id: int, user: UserAccount | None
+) -> ItineraryShare:
+    existing = (
+        auth_session.query(ItineraryShare)
+        .filter(ItineraryShare.itinerary_id == itinerary_id)
+        .one_or_none()
+    )
+    if existing is not None:
+        return existing
+    row = ItineraryShare(
+        share_token=generate_session_token(),
+        itinerary_id=itinerary_id,
+        owner_user_id=user.id if user is not None else None,
+    )
+    auth_session.add(row)
+    auth_session.commit()
+    auth_session.refresh(row)
+    return row
+
+
+def resolve_share_token(auth_session: Session, share_token: str) -> ItineraryShare | None:
+    token = (share_token or "").strip()
+    if not token:
+        return None
+    return auth_session.get(ItineraryShare, token)
 
 
 @router.post("/register", response_model=AuthOut, status_code=status.HTTP_201_CREATED)

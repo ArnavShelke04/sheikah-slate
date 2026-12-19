@@ -6,10 +6,12 @@ import ItineraryPage from './components/ItineraryPage'
 import {
   createCustomPlace,
   createItinerary,
+  createShareLink,
   fetchEvents,
   fetchItineraries,
   fetchItinerary,
   fetchMe,
+  fetchSharedItinerary,
   logoutUser,
   searchGeocode,
   setAccessToken,
@@ -30,9 +32,22 @@ function loadCachedUser() {
   }
 }
 
+function initialShareToken() {
+  try {
+    return new URLSearchParams(window.location.search).get('share') || ''
+  } catch {
+    return ''
+  }
+}
+
 export default function App() {
   const [user, setUser] = useState(loadCachedUser)
-  const [page, setPage] = useState(() => (loadCachedUser() ? 'home' : 'login'))
+  const [shareToken, setShareToken] = useState(initialShareToken)
+  const [sharedError, setSharedError] = useState('')
+  const [page, setPage] = useState(() => {
+    if (initialShareToken()) return 'shared'
+    return loadCachedUser() ? 'home' : 'login'
+  })
   const [savedTrips, setSavedTrips] = useState([])
 
   const [base, setBase] = useState({ lat: 30.3165, lon: 78.0322, label: 'Dehradun' })
@@ -59,11 +74,15 @@ export default function App() {
   const [history, setHistory] = useState([])
   const [historyOpen, setHistoryOpen] = useState(false)
   const [highlights, setHighlights] = useState({ added: [], removed: [] })
+  const [shareUrl, setShareUrl] = useState('')
+  const [sharing, setSharing] = useState(false)
+  const [shareCopied, setShareCopied] = useState(false)
 
   const eventSourceRef = useRef(null)
   const pollTimerRef = useRef(null)
   const retryTimerRef = useRef(null)
   const prevStopsRef = useRef(new Map())
+  const removedStopsRef = useRef(new Map())
   const planRef = useRef(null)
 
   useEffect(() => {
@@ -85,6 +104,7 @@ export default function App() {
     setSavedTrips([])
     setHistory([])
     setHistoryOpen(false)
+    setShareUrl('')
     setPage('login')
   }
 
@@ -98,11 +118,42 @@ export default function App() {
   }
 
   useEffect(() => {
+    let cancelled = false
+
+    async function loadShared(token) {
+      setSharedError('')
+      setPill({ text: 'Loading shared trip…', tone: '' })
+      try {
+        const sharedPlan = await fetchSharedItinerary(token)
+        if (cancelled) return
+        setBase({
+          lat: Number(sharedPlan.base_lat),
+          lon: Number(sharedPlan.base_lon),
+          label: `Shared trip #${sharedPlan.id}`,
+        })
+        applyPlan(sharedPlan, { clearHighlights: true })
+        setPill({ text: `Shared · v${sharedPlan.version}`, tone: 'live' })
+        setPage('shared')
+      } catch (err) {
+        if (cancelled) return
+        setPlan(null)
+        setSharedError(err.message || 'This shared itinerary link is invalid or unavailable.')
+        setPill({ text: 'Link unavailable', tone: 'warn' })
+        setPage('shared')
+      }
+    }
+
+    if (shareToken) {
+      loadShared(shareToken)
+      return () => {
+        cancelled = true
+      }
+    }
+
     setUnauthorizedHandler(() => {
       clearSessionState()
     })
 
-    let cancelled = false
     async function restoreAuth() {
       try {
         const me = await fetchMe()
@@ -129,7 +180,7 @@ export default function App() {
       closeStream()
       stopPolling()
     }
-  }, [])
+  }, [shareToken])
 
   useEffect(() => {
     const t = setTimeout(async () => {
@@ -179,6 +230,18 @@ export default function App() {
   async function handleSignOut() {
     await logoutUser()
     clearSessionState()
+  }
+
+  function exitSharedModeToLogin() {
+    try {
+      window.history.replaceState({}, '', window.location.pathname)
+    } catch {
+      /* ignore */
+    }
+    setShareToken('')
+    setSharedError('')
+    setPlan(null)
+    setPage(user ? 'home' : 'login')
   }
 
   function addPlace(place) {
@@ -256,9 +319,24 @@ export default function App() {
   }
 
   function applyPlan(p, opts = {}) {
-    if (opts.addedIds) setHighlights((h) => ({ ...h, added: opts.addedIds.map(Number) }))
-    if (opts.removedIds) setHighlights((h) => ({ ...h, removed: opts.removedIds.map(Number) }))
-    if (opts.clearHighlights) setHighlights({ added: [], removed: [] })
+    if (opts.clearHighlights) {
+      removedStopsRef.current = new Map()
+      setHighlights({ added: [], removed: [] })
+    } else {
+      const nextRemoved = new Map(removedStopsRef.current)
+      ;(opts.removedIds || []).forEach((rawId) => {
+        const pid = Number(rawId)
+        const existing = prevStopsRef.current.get(pid)
+        if (existing) nextRemoved.set(pid, existing)
+      })
+      removedStopsRef.current = nextRemoved
+      if (opts.addedIds || opts.removedIds) {
+        setHighlights((h) => ({
+          added: opts.addedIds ? opts.addedIds.map(Number) : h.added,
+          removed: opts.removedIds ? opts.removedIds.map(Number) : h.removed,
+        }))
+      }
+    }
     setPlan(p)
     planRef.current = p
     storeStops(p)
@@ -446,6 +524,8 @@ export default function App() {
     setBanner({ show: false, danger: false, text: '' })
     applyPlan(p, { clearHighlights: true })
     setMapDirty(false)
+    setShareUrl('')
+    setShareCopied(false)
     setPill({ text: `Plan ready (${p.stops.length} stops)`, tone: 'live' })
     openStream(p.id)
     await loadHistory(p.id)
@@ -492,6 +572,8 @@ export default function App() {
     setBanner({ show: false, danger: false, text: '' })
     applyPlan(saved, { clearHighlights: true })
     setMapDirty(false)
+    setShareUrl('')
+    setShareCopied(false)
     setPill({ text: `Trip #${saved.id} (${(saved.stops || []).length} stops)`, tone: 'live' })
     openStream(saved.id)
     await loadHistory(saved.id)
@@ -509,6 +591,33 @@ export default function App() {
       setPill({ text: 'Needs attention', tone: 'warn' })
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleGenerateShare() {
+    if (!plan) return
+    setSharing(true)
+    setShareCopied(false)
+    try {
+      const resp = await createShareLink(plan.id)
+      const fullUrl = `${window.location.origin}${resp.share_url}`
+      setShareUrl(fullUrl)
+    } catch (err) {
+      setBanner({ show: true, danger: true, text: `Could not create share link: ${err.message}` })
+    } finally {
+      setSharing(false)
+    }
+  }
+
+  async function handleCopyShare() {
+    if (!shareUrl) return
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl)
+      }
+      setShareCopied(true)
+    } catch {
+      setShareCopied(false)
     }
   }
 
@@ -536,7 +645,47 @@ export default function App() {
         onSignOut={handleSignOut}
       />
 
-      {page === 'login' ? (
+      {page === 'shared' ? (
+        sharedError ? (
+          <main className="auth-shell" aria-label="Shared itinerary error">
+            <section id="shared-error" className="auth-card">
+              <p className="eyebrow">Shared itinerary</p>
+              <h1>Link not found</h1>
+              <p className="auth-lead">{sharedError}</p>
+              <button
+                id="shared-back-login"
+                type="button"
+                className="primary"
+                onClick={exitSharedModeToLogin}
+              >
+                <span>Go to Sheikah Slate</span>
+              </button>
+            </section>
+          </main>
+        ) : (
+          <ItineraryPage
+            base={base}
+            selectedPlaces={[]}
+            plan={plan}
+            banner={{ text: '', danger: false, show: false }}
+            highlights={{ added: [], removed: [] }}
+            prevStops={new Map()}
+            pickMode="none"
+            setPickMode={() => {}}
+            onMapPickHotel={() => {}}
+            onMapPickStop={() => {}}
+            onReplanFromMap={() => {}}
+            replanning={false}
+            mapDirty={false}
+            historyOpen={false}
+            history={[]}
+            onCloseHistory={() => {}}
+            onBackHome={exitSharedModeToLogin}
+            readOnly={true}
+            onSignInFromShare={exitSharedModeToLogin}
+          />
+        )
+      ) : page === 'login' ? (
         <LoginPage onSignIn={handleSignIn} />
       ) : page === 'home' ? (
         <HomePage
@@ -584,7 +733,7 @@ export default function App() {
           plan={plan}
           banner={banner}
           highlights={highlights}
-          prevStops={prevStopsRef.current}
+          prevStops={removedStopsRef.current}
           pickMode={pickMode}
           setPickMode={setPickMode}
           onMapPickHotel={onMapPickHotel}
@@ -600,6 +749,11 @@ export default function App() {
             setHistoryOpen(false)
             setPage('home')
           }}
+          shareUrl={shareUrl}
+          sharing={sharing}
+          shareCopied={shareCopied}
+          onGenerateShare={handleGenerateShare}
+          onCopyShare={handleCopyShare}
         />
       )}
 

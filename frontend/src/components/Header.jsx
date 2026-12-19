@@ -55,7 +55,11 @@ export default function Header({
           </button>
         ) : null}
 
-        {user ? (
+        {page === 'shared' ? (
+          <span id="shared-readonly-badge" className="user-chip">View-only shared trip</span>
+        ) : null}
+
+        {user && page !== 'shared' ? (
           <div className="user-menu">
             <span className="user-chip" title={user.email}>{user.name}</span>
             <button id="sign-out-btn" className="ghost-btn" type="button" onClick={onSignOut}>

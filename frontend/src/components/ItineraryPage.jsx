@@ -22,6 +22,13 @@ export default function ItineraryPage({
   history,
   onCloseHistory,
   onBackHome,
+  readOnly = false,
+  shareUrl = '',
+  sharing = false,
+  shareCopied = false,
+  onGenerateShare,
+  onCopyShare,
+  onSignInFromShare,
 }) {
   const mapRef = useRef(null)
   const mapObj = useRef(null)
@@ -34,9 +41,19 @@ export default function ItineraryPage({
   useEffect(() => {
     pickModeRef.current = pickMode
     if (mapObj.current) {
-      mapObj.current.getContainer().style.cursor = pickMode === 'none' ? '' : 'crosshair'
+      mapObj.current.getContainer().style.cursor =
+        readOnly || pickMode === 'none' ? '' : 'crosshair'
     }
-  }, [pickMode])
+  }, [pickMode, readOnly])
+
+  useEffect(() => {
+    if (plan?.start_ts && plan?.end_ts) {
+      window.__sheikahTripWindow = { start_ts: plan.start_ts, end_ts: plan.end_ts }
+    }
+    return () => {
+      if (window.__sheikahTripWindow) delete window.__sheikahTripWindow
+    }
+  }, [plan?.start_ts, plan?.end_ts])
 
   useEffect(() => {
     if (!mapRef.current || mapObj.current) return
@@ -57,16 +74,18 @@ export default function ItineraryPage({
           console.warn('Risk layer could not mount', err)
         }
       }
-      map.on('click', (e) => {
-        const lat = Number(e.latlng.lat)
-        const lon = Number(e.latlng.lng)
-        if (pickModeRef.current === 'hotel') {
-          onMapPickHotel(lat, lon)
-          setPickMode('none')
-        } else if (pickModeRef.current === 'stop') {
-          onMapPickStop(lat, lon)
-        }
-      })
+      if (!readOnly) {
+        map.on('click', (e) => {
+          const lat = Number(e.latlng.lat)
+          const lon = Number(e.latlng.lng)
+          if (pickModeRef.current === 'hotel') {
+            onMapPickHotel(lat, lon)
+            setPickMode('none')
+          } else if (pickModeRef.current === 'stop') {
+            onMapPickStop(lat, lon)
+          }
+        })
+      }
       mapObj.current = map
     } catch {
       setMapFallback(true)
@@ -81,7 +100,7 @@ export default function ItineraryPage({
       baseMarkerRef.current = null
       pickMarkersRef.current = []
     }
-  }, [])
+  }, [readOnly])
 
   useEffect(() => {
     const map = mapObj.current
@@ -168,20 +187,68 @@ export default function ItineraryPage({
       <aside className="panel trip-panel" aria-label="Generated itinerary">
         <div className="itinerary-topbar">
           <div>
-            <p className="section-kicker">Step 2 · Route &amp; schedule</p>
+            <p className="section-kicker">
+              {readOnly ? 'Shared itinerary · View-only' : 'Step 2 · Route & schedule'}
+            </p>
             <h2 className="itinerary-title">{base.label}</h2>
           </div>
-          <button
-            id="panel-back-home"
-            type="button"
-            className="ghost-btn"
-            onClick={onBackHome}
-          >
-            ← New search
-          </button>
+          {readOnly ? (
+            <button
+              id="shared-signin-btn"
+              type="button"
+              className="ghost-btn"
+              onClick={onSignInFromShare}
+            >
+              Sign in to plan
+            </button>
+          ) : (
+            <button
+              id="panel-back-home"
+              type="button"
+              className="ghost-btn"
+              onClick={onBackHome}
+            >
+              ← New search
+            </button>
+          )}
         </div>
 
-        {mapDirty ? (
+        {!readOnly && plan ? (
+          <div className="share-box" aria-label="Share itinerary">
+            {!shareUrl ? (
+              <button
+                id="share-link-btn"
+                type="button"
+                className="mini-btn"
+                disabled={sharing}
+                onClick={onGenerateShare}
+              >
+                {sharing ? 'Generating link…' : 'Share view-only link'}
+              </button>
+            ) : (
+              <div className="share-link-row">
+                <input
+                  id="share-url-input"
+                  type="text"
+                  readOnly
+                  value={shareUrl}
+                  aria-label="Shareable view-only URL"
+                  onFocus={(e) => e.target.select()}
+                />
+                <button
+                  id="share-copy-btn"
+                  type="button"
+                  className="mini-btn active"
+                  onClick={onCopyShare}
+                >
+                  {shareCopied ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        {!readOnly && mapDirty ? (
           <div className="replan-bar">
             <span>Map pins updated.</span>
             <button
@@ -201,6 +268,7 @@ export default function ItineraryPage({
           highlights={highlights}
           prevStops={prevStops}
           onBackHome={onBackHome}
+          readOnly={readOnly}
         />
       </aside>
 
@@ -209,31 +277,35 @@ export default function ItineraryPage({
           <div>
             <p className="map-title">Route &amp; District Risk Map</p>
             <p id="map-mode-hint" className="map-hint">
-              {pickMode === 'hotel'
-                ? 'Click anywhere on the map to move your base hotel.'
-                : pickMode === 'stop'
-                  ? 'Click the map to add a custom must-visit stop.'
-                  : 'District shading reflects live alerts and forecast risk levels.'}
+              {readOnly
+                ? 'Read-only shared view · District shading reflects live hazard levels.'
+                : pickMode === 'hotel'
+                  ? 'Click anywhere on the map to move your base hotel.'
+                  : pickMode === 'stop'
+                    ? 'Click the map to add a custom must-visit stop.'
+                    : 'District shading reflects live alerts and forecast risk levels.'}
             </p>
           </div>
-          <div className="map-tools">
-            <button
-              id="pick-hotel-map"
-              type="button"
-              className={`mini-btn ${pickMode === 'hotel' ? 'active' : ''}`}
-              onClick={() => setPickMode(pickMode === 'hotel' ? 'none' : 'hotel')}
-            >
-              Move base on map
-            </button>
-            <button
-              id="pick-stop-map"
-              type="button"
-              className={`mini-btn ${pickMode === 'stop' ? 'active' : ''}`}
-              onClick={() => setPickMode(pickMode === 'stop' ? 'none' : 'stop')}
-            >
-              Add stop on map
-            </button>
-          </div>
+          {!readOnly ? (
+            <div className="map-tools">
+              <button
+                id="pick-hotel-map"
+                type="button"
+                className={`mini-btn ${pickMode === 'hotel' ? 'active' : ''}`}
+                onClick={() => setPickMode(pickMode === 'hotel' ? 'none' : 'hotel')}
+              >
+                Move base on map
+              </button>
+              <button
+                id="pick-stop-map"
+                type="button"
+                className={`mini-btn ${pickMode === 'stop' ? 'active' : ''}`}
+                onClick={() => setPickMode(pickMode === 'stop' ? 'none' : 'stop')}
+              >
+                Add stop on map
+              </button>
+            </div>
+          ) : null}
         </div>
 
         <div
@@ -247,7 +319,9 @@ export default function ItineraryPage({
         </div>
       </section>
 
-      <HistoryDrawer open={historyOpen} events={history} onClose={onCloseHistory} />
+      {!readOnly ? (
+        <HistoryDrawer open={historyOpen} events={history} onClose={onCloseHistory} />
+      ) : null}
     </main>
   )
 }

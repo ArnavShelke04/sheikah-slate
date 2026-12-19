@@ -909,6 +909,85 @@ summary:focus-visible {
   margin-top: 0.6rem;
 }
 
+.notice-banner {
+  border-color: #d8a648;
+  background: #fbf3df;
+  color: #6b4b06;
+}
+
+.notice-list {
+  margin: 0.4rem 0 0;
+  padding-left: 1.15rem;
+}
+
+.day-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.day-date {
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.lunch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  margin-top: 0.5rem;
+  border-radius: 10px;
+  border: 1px solid #bfd5ca;
+  background: var(--forest-soft);
+}
+
+.lunch-badge {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--forest);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lunch-time {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lunch-warning-inline {
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #e7c98a;
+  background: #fbf3df;
+  color: #7a5a12;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.share-box {
+  margin-top: 0.85rem;
+}
+
+.share-link-row {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.share-link-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.48rem 0.65rem;
+  font-size: 0.8rem;
+  background: var(--surface-alt);
+}
+
 /* Map area */
 .map-wrap {
   position: relative;

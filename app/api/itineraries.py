@@ -13,14 +13,17 @@ from app.api.auth import (
     CurrentUserDep,
     OptionalUserDep,
     authorize_itinerary_access,
+    get_or_create_itinerary_share,
     owned_itinerary_ids,
     record_itinerary_owner,
+    resolve_share_token,
 )
 from app.api.schemas import (
     ItineraryCreate,
     ItineraryEventOut,
     ItineraryOut,
     ProgressIn,
+    ShareLinkOut,
 )
 from app.db import get_session_factory
 from app.models import Itinerary, ItineraryEvent, ItineraryStop, Place
@@ -122,6 +125,21 @@ async def create_itinerary(
         raise
 
 
+@router.get("/shared/{share_token}", response_model=ItineraryOut)
+def get_shared_itinerary(
+    share_token: str,
+    session: DbSession,
+    auth_session: AuthDbSession,
+):
+    share = resolve_share_token(auth_session, share_token)
+    if share is None:
+        raise HTTPException(status_code=404, detail="shared itinerary not found")
+    itinerary = session.get(Itinerary, share.itinerary_id)
+    if itinerary is None:
+        raise HTTPException(status_code=404, detail="shared itinerary not found")
+    return itinerary_response(session, itinerary)
+
+
 @router.get("/{itinerary_id}", response_model=ItineraryOut)
 def get_itinerary(
     itinerary_id: int,
@@ -134,6 +152,25 @@ def get_itinerary(
         raise HTTPException(status_code=404, detail="itinerary not found")
     authorize_itinerary_access(auth_session, itinerary_id, current_user)
     return itinerary_response(session, itinerary)
+
+
+@router.post("/{itinerary_id}/share", response_model=ShareLinkOut)
+def create_share_link(
+    itinerary_id: int,
+    session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
+):
+    itinerary = session.get(Itinerary, itinerary_id)
+    if itinerary is None:
+        raise HTTPException(status_code=404, detail="itinerary not found")
+    authorize_itinerary_access(auth_session, itinerary_id, current_user)
+    share = get_or_create_itinerary_share(auth_session, itinerary_id, current_user)
+    return ShareLinkOut(
+        itinerary_id=itinerary_id,
+        share_token=share.share_token,
+        share_url=f"/?share={share.share_token}",
+    )
 
 
 @router.post("/{itinerary_id}/progress", response_model=ItineraryOut)

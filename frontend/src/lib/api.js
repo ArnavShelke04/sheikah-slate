@@ -91,3 +91,6 @@ export const createItinerary = (payload) => postJson('/itineraries', payload)
 export const fetchItineraries = () => getJson('/itineraries')
 export const fetchItinerary = (id) => getJson(`/itineraries/${id}`)
 export const fetchEvents = (id) => getJson(`/itineraries/${id}/events`)
+export const createShareLink = (id) => postJson(`/itineraries/${id}/share`, {})
+export const fetchSharedItinerary = (token) =>
+  getJson(`/itineraries/shared/${encodeURIComponent(token)}`, { notifyUnauthorized: false })

@@ -6,7 +6,7 @@ import json
 import logging
 import math
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from shapely.geometry import LineString, shape
 from sqlalchemy.orm import Session
@@ -540,6 +540,134 @@ def plan_snapshot(session: Session, itinerary: Itinerary) -> dict:
     }
 
 
+def _compute_lunch_breaks(
+    request: PlanRequest,
+    stops: list[dict],
+    legs: list[dict],
+    time_rules: dict,
+) -> tuple[list[dict], list[str]]:
+    """Verify midday lunch windows against daily bounds, stops, and travel legs."""
+    days = _build_days(request, time_rules)
+    lunch_cfg = time_rules.get("lunch", {})
+    lunch_enabled = bool(lunch_cfg.get("enabled", True))
+    duration = timedelta(minutes=int(lunch_cfg.get("duration_minutes", 60)))
+    earliest_min = int(lunch_cfg.get("earliest_start_minutes", 720))
+    latest_min = int(lunch_cfg.get("latest_start_minutes", 840))
+
+    stops_by_day: dict[int, list[dict]] = {}
+    for stop in stops:
+        stops_by_day.setdefault(int(stop["day_index"]), []).append(stop)
+
+    legs_by_day: dict[int, list[dict]] = {}
+    for leg in legs:
+        legs_by_day.setdefault(int(leg.get("day_index", 0)), []).append(leg)
+
+    breaks: list[dict] = []
+    warnings: list[str] = []
+
+    for day in days:
+        midnight = datetime.combine(day.day, time.min)
+        earliest = midnight + timedelta(minutes=earliest_min)
+        latest = midnight + timedelta(minutes=latest_min)
+        relevant = lunch_enabled and (
+            day.end > earliest and day.start < latest + duration
+        )
+        if not relevant:
+            breaks.append(
+                {
+                    "day_index": day.index,
+                    "day_date": day.day.isoformat(),
+                    "start_ts": None,
+                    "end_ts": None,
+                    "allocated": False,
+                    "warning": None,
+                }
+            )
+            continue
+
+        day_stops = sorted(
+            stops_by_day.get(day.index, []),
+            key=lambda s: (s["arrive_ts"], s["seq"]),
+        )
+        day_legs = legs_by_day.get(day.index, [])
+
+        # Build gaps [gap_start, gap_end, drive_td] where lunch might fit.
+        gaps: list[tuple[datetime, datetime, timedelta]] = []
+        if not day_stops:
+            gaps.append((day.start, day.end, timedelta(0)))
+        else:
+            first_leg_s = float(day_legs[0]["seconds"]) if len(day_legs) > 0 else 0.0
+            gaps.append((day.start, day_stops[0]["arrive_ts"], timedelta(seconds=first_leg_s)))
+            for idx in range(len(day_stops) - 1):
+                gap_start = day_stops[idx]["depart_ts"]
+                gap_end = day_stops[idx + 1]["arrive_ts"]
+                leg_s = float(day_legs[idx + 1]["seconds"]) if idx + 1 < len(day_legs) else 0.0
+                if gap_end > gap_start:
+                    gaps.append((gap_start, gap_end, timedelta(seconds=leg_s)))
+            last_start = day_stops[-1]["depart_ts"]
+            ret_s = (
+                float(day_legs[len(day_stops)]["seconds"])
+                if len(day_legs) > len(day_stops)
+                else 0.0
+            )
+            if day.end > last_start:
+                gaps.append((last_start, day.end, timedelta(seconds=ret_s)))
+
+        candidate_windows: list[tuple[datetime, datetime]] = []
+        for g_start, g_end, drive_td in gaps:
+            if g_end <= g_start:
+                continue
+            slack = (g_end - g_start) - drive_td
+            if slack < duration:
+                continue
+            # Option A: drive before lunch; Option B: lunch before drive.
+            after_drive_start = max(g_start + drive_td, earliest)
+            if after_drive_start <= latest and after_drive_start + duration <= g_end:
+                candidate_windows.append((after_drive_start, after_drive_start + duration))
+            before_drive_start = max(g_start, earliest)
+            if before_drive_start <= latest and before_drive_start + duration <= g_end - drive_td:
+                candidate_windows.append((before_drive_start, before_drive_start + duration))
+
+        chosen: tuple[datetime, datetime] | None = None
+        if day.lunch_start is not None and day.lunch_end is not None:
+            for w_start, w_end in candidate_windows:
+                if w_start <= day.lunch_start and w_end >= day.lunch_end:
+                    chosen = (day.lunch_start, day.lunch_end)
+                    break
+        if chosen is None and candidate_windows:
+            chosen = min(candidate_windows, key=lambda pair: pair[0])
+
+        if chosen is not None:
+            breaks.append(
+                {
+                    "day_index": day.index,
+                    "day_date": day.day.isoformat(),
+                    "start_ts": chosen[0],
+                    "end_ts": chosen[1],
+                    "allocated": True,
+                    "warning": None,
+                }
+            )
+        else:
+            msg = (
+                f"Lunch break could not fit on day {day.index + 1}: "
+                "no free 60-minute window starting 12:00-14:00 — please carry snacks."
+            )
+            breaks.append(
+                {
+                    "day_index": day.index,
+                    "day_date": day.day.isoformat(),
+                    "start_ts": None,
+                    "end_ts": None,
+                    "allocated": False,
+                    "warning": msg,
+                }
+            )
+            warnings.append(msg)
+
+    return breaks, warnings
+
+
 def itinerary_response(session: Session, itinerary: Itinerary) -> dict:
     stops = (
         session.query(ItineraryStop)
@@ -579,7 +707,33 @@ def itinerary_response(session: Session, itinerary: Itinerary) -> dict:
             }
         )
     not_included = json.loads(itinerary.not_included) if itinerary.not_included else []
-    notices = metadata.get("notices", [])
+    legs = metadata.get("legs", [])
+    time_rules = load_time_rules()
+    req_obj = PlanRequest(
+        base_lat=itinerary.base_lat,
+        base_lon=itinerary.base_lon,
+        start_ts=itinerary.start_ts,
+        end_ts=itinerary.end_ts,
+        interests=tuple(json.loads(itinerary.interests) if itinerary.interests else []),
+        pace=itinerary.pace,
+        must_visit_ids=tuple(request_meta.get("must_visit_ids", [])),
+        max_daily_drive_seconds=request_meta.get("max_daily_drive_seconds", 8 * 3600),
+        daily_start=request_meta.get("daily_start", "09:00"),
+        daily_end=request_meta.get("daily_end", "19:00"),
+        transport_mode=request_meta.get("transport_mode", "car"),
+    )
+    try:
+        lunch_breaks, lunch_warnings = _compute_lunch_breaks(
+            req_obj, stop_out, legs, time_rules
+        )
+    except ValueError:
+        lunch_breaks, lunch_warnings = [], []
+    base_notices = [
+        n
+        for n in metadata.get("notices", [])
+        if not str(n).startswith("Lunch break could not fit on day ")
+    ]
+    notices = list(dict.fromkeys([*base_notices, *lunch_warnings]))
     return {
         "id": itinerary.id,
         "version": itinerary.version,
@@ -598,7 +752,8 @@ def itinerary_response(session: Session, itinerary: Itinerary) -> dict:
         "routing_estimated": bool(itinerary.routing_estimated),
         "routing_provider": itinerary.routing_provider or "estimated",
         "stops": stop_out,
-        "legs": metadata.get("legs", []),
+        "legs": legs,
+        "lunch_breaks": lunch_breaks,
         "not_included": not_included,
         "notices": notices,
     }

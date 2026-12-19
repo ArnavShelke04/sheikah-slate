@@ -189,6 +189,21 @@ class ItineraryCreate(BaseModel):
         return self
 
 
+class LunchBreakOut(BaseModel):
+    day_index: int
+    day_date: str
+    start_ts: datetime | None = None
+    end_ts: datetime | None = None
+    allocated: bool
+    warning: str | None = None
+
+
+class ShareLinkOut(BaseModel):
+    itinerary_id: int
+    share_token: str
+    share_url: str
+
+
 class ItineraryOut(BaseModel):
     id: int
     version: int
@@ -208,6 +223,7 @@ class ItineraryOut(BaseModel):
     routing_provider: str
     stops: list[StopOut] = Field(default_factory=list)
     legs: list[LegOut] = Field(default_factory=list)
+    lunch_breaks: list[LunchBreakOut] = Field(default_factory=list)
     not_included: list[NotIncludedOut] = Field(default_factory=list)
     notices: list[str] = Field(default_factory=list)
 
