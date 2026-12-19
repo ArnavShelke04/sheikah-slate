@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import api_router
+from app.auth_db import init_auth_db
 from app.config import BASE_DIR, DATA_DIR, get_settings
 from app.db import get_session_factory, init_db
 from app.events import bus
@@ -31,6 +32,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     logging.basicConfig(level=settings.log_level)
     init_db()
+    init_auth_db()
     session_factory = get_session_factory()
     index = get_district_index()
     with session_factory() as session:

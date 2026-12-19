@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.auth import OptionalUserDep
 from app.api.schemas import GeoResultOut, PlaceOut
 from app.config import get_settings
 from app.db import get_session_factory
@@ -182,7 +183,11 @@ class CustomPlaceCreate(BaseModel):
 
 
 @router.post("/places/custom", response_model=PlaceOut, status_code=201)
-def create_custom_place(payload: CustomPlaceCreate, session: DbSession) -> PlaceOut:
+def create_custom_place(
+    payload: CustomPlaceCreate,
+    session: DbSession,
+    _current_user: OptionalUserDep,
+) -> PlaceOut:
     if not -90.0 <= payload.lat <= 90.0 or not -180.0 <= payload.lon <= 180.0:
         raise HTTPException(status_code=422, detail="coordinates out of range")
     district = get_district_index().district_at(payload.lat, payload.lon)

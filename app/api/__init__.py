@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter
 
-from app.api import admin, health, itineraries, places, risk, stream, user_lists
+from app.api import admin, auth, health, itineraries, places, risk, stream, user_lists
 
 
 @asynccontextmanager
@@ -18,6 +18,7 @@ async def _api_lifespan(_app):
 
 api_router = APIRouter(lifespan=_api_lifespan)
 api_router.include_router(health.router)
+api_router.include_router(auth.router)
 api_router.include_router(places.router)
 api_router.include_router(user_lists.router)
 api_router.include_router(risk.router)

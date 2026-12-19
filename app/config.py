@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     app_user_agent: str = "tourism-router/0.1 (set APP_USER_AGENT with a contact email)"
 
     db_path: Path = DATA_DIR / "tourism.db"
+    auth_db_path: Path | None = None
+    require_auth: bool = False
+    session_ttl_hours: int = 168
     alert_poll_seconds: int = 300
     weather_poll_seconds: int = 3600
     poll_on_startup: bool = False
@@ -43,6 +46,12 @@ class Settings(BaseSettings):
     @property
     def origins(self) -> list[str]:
         return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+
+    @property
+    def resolved_auth_db_path(self) -> Path:
+        if self.auth_db_path is not None:
+            return self.auth_db_path
+        return self.db_path.with_name("auth.db")
 
 
 @lru_cache

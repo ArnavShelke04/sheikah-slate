@@ -262,6 +262,11 @@
 
   function mount(map) {
     if (!map || !window.L) return;
+    if (state.map && state.map !== map) {
+      state.layer = null;
+      state.legendControl = null;
+      state.demoControl = null;
+    }
     state.map = map;
     addLegend(map);
     refresh();

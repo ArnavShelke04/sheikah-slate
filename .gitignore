@@ -13,6 +13,9 @@ data/*.db-shm
 !data/fixtures/
 !data/districts/
 
+# Frontend
+node_modules/
+
 # OS
 .DS_Store
 

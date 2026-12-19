@@ -8,6 +8,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.api.auth import (
+    AuthDbSession,
+    CurrentUserDep,
+    OptionalUserDep,
+    authorize_itinerary_access,
+    owned_itinerary_ids,
+    record_itinerary_owner,
+)
 from app.api.schemas import (
     ItineraryCreate,
     ItineraryEventOut,
@@ -50,11 +58,28 @@ DbSession = Annotated[Session, Depends(get_db)]
 RoutingDep = Annotated[RoutingProvider, Depends(get_routing)]
 
 
+@router.get("", response_model=list[ItineraryOut])
+def list_itineraries(
+    session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: CurrentUserDep,
+):
+    allowed_ids = owned_itinerary_ids(auth_session, current_user)
+    query = session.query(Itinerary).order_by(Itinerary.id.desc())
+    if allowed_ids is not None:
+        if not allowed_ids:
+            return []
+        query = query.filter(Itinerary.id.in_(allowed_ids))
+    return [itinerary_response(session, row) for row in query.all()]
+
+
 @router.post("", response_model=ItineraryOut, status_code=status.HTTP_201_CREATED)
 async def create_itinerary(
     payload: ItineraryCreate,
     session: DbSession,
     routing: RoutingDep,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
 ):
     if payload.must_visit_ids:
         found = {
@@ -81,6 +106,7 @@ async def create_itinerary(
     try:
         bundle = await create_plan_bundle(session, request, routing)
         itinerary = save_new_itinerary(session, bundle)
+        record_itinerary_owner(auth_session, itinerary.id, current_user)
         return itinerary_response(session, itinerary)
     except HTTPException:
         session.rollback()
@@ -100,10 +126,13 @@ async def create_itinerary(
 def get_itinerary(
     itinerary_id: int,
     session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
 ):
     itinerary = session.get(Itinerary, itinerary_id)
     if itinerary is None:
         raise HTTPException(status_code=404, detail="itinerary not found")
+    authorize_itinerary_access(auth_session, itinerary_id, current_user)
     return itinerary_response(session, itinerary)
 
 
@@ -112,10 +141,13 @@ def update_progress(
     itinerary_id: int,
     payload: ProgressIn,
     session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
 ):
     itinerary = session.get(Itinerary, itinerary_id)
     if itinerary is None:
         raise HTTPException(status_code=404, detail="itinerary not found")
+    authorize_itinerary_access(auth_session, itinerary_id, current_user)
     stops = (
         session.query(ItineraryStop)
         .filter(ItineraryStop.itinerary_id == itinerary_id)
@@ -152,10 +184,13 @@ def update_progress(
 async def replan_itinerary(
     itinerary_id: int,
     session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
 ):
     itinerary = session.get(Itinerary, itinerary_id)
     if itinerary is None:
         raise HTTPException(status_code=404, detail="itinerary not found")
+    authorize_itinerary_access(auth_session, itinerary_id, current_user)
     from app.planner.replanner import get_default_replanner
 
     replanner = get_default_replanner()
@@ -177,10 +212,13 @@ async def replan_itinerary(
 def list_events(
     itinerary_id: int,
     session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
 ):
     itinerary = session.get(Itinerary, itinerary_id)
     if itinerary is None:
         raise HTTPException(status_code=404, detail="itinerary not found")
+    authorize_itinerary_access(auth_session, itinerary_id, current_user)
     events = (
         session.query(ItineraryEvent)
         .filter(ItineraryEvent.itinerary_id == itinerary_id)

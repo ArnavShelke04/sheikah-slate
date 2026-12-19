@@ -1,5 +1,9 @@
 import L from 'leaflet'
 
+if (typeof window !== 'undefined' && !window.L) {
+  window.L = L
+}
+
 export function dayColor(i) {
   return ['#2a7a66', '#d97745', '#4f7ea8', '#8a6a9a', '#6b8f4a'][i % 5]
 }
