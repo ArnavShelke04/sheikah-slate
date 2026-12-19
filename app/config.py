@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     overpass_url: str = "https://overpass-api.de/api/interpreter"
     open_meteo_forecast_days: int = 7
 
+    lunch_restaurant_radius_m: float = 2000.0
+    lunch_restaurant_limit: int = 5
+    lunch_restaurant_timeout_seconds: float = 4.0
+
     freeze_minutes: int = 45
     log_level: str = "INFO"
 

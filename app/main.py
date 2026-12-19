@@ -17,6 +17,7 @@ from app.events import bus
 from app.jobs import RiskPoller
 from app.models import Place
 from app.providers import build_providers
+from app.providers.dining_overpass import OverpassDiningProvider
 from app.providers.routing_estimated import build_routing_provider
 from app.risk.districts import get_district_index, store_districts
 from app.risk.rules import load_rules
@@ -47,6 +48,11 @@ async def lifespan(app: FastAPI):
 
     providers = build_providers(settings)
     routing = build_routing_provider(settings)
+    dining = OverpassDiningProvider(
+        http=getattr(providers, "http", None),
+        mock_mode=settings.mock_mode,
+        settings=settings,
+    )
     if getattr(routing, "estimated", False):
         log.warning(
             "Routing provider %s is using the estimated fallback instead of Valhalla",
@@ -77,9 +83,15 @@ async def lifespan(app: FastAPI):
 
     app.state.providers = providers
     app.state.routing = routing
+    app.state.dining = dining
     app.state.risk_engine = risk_engine
     app.state.poller = poller
     app.state.scheduler = scheduler
+    from app.planner.replanner import get_default_replanner
+
+    default_replanner = get_default_replanner()
+    prev_dining = default_replanner.dining_provider
+    default_replanner.dining_provider = dining
     mode = "mock" if settings.mock_mode else "live"
     state.provider_status = {
         name: mode for name in ("alerts", "weather", "pois", "geocoder")
@@ -98,6 +110,7 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        default_replanner.dining_provider = prev_dining
         scheduler.shutdown(wait=False)
         aclose_routing = getattr(routing, "aclose", None)
         if callable(aclose_routing):

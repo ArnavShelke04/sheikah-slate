@@ -935,14 +935,130 @@ summary:focus-visible {
 
 .lunch-card {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.6rem 0.75rem;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.7rem 0.8rem;
   margin-top: 0.5rem;
   border-radius: 10px;
   border: 1px solid #bfd5ca;
   background: var(--forest-soft);
+}
+
+.lunch-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.lunch-anchor {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.day-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.day-filter-btn {
+  padding: 0.34rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.day-filter-btn:hover {
+  border-color: var(--forest);
+  color: var(--forest);
+}
+
+.day-filter-btn.active {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #ffffff;
+}
+
+.restaurant-section {
+  margin-top: 0.2rem;
+}
+
+.restaurant-section-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #7c2d12;
+  margin-bottom: 0.35rem;
+}
+
+.restaurant-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.restaurant-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #d6c5b3;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.restaurant-item:hover {
+  border-color: #b45309;
+  background: #fef8f2;
+}
+
+.restaurant-item.active {
+  border-color: #7c2d12;
+  background: #fbeee2;
+  box-shadow: 0 0 0 1px #7c2d12;
+}
+
+.restaurant-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.restaurant-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.restaurant-cat {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #9a3412;
+  text-transform: capitalize;
+}
+
+.restaurant-dist {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #7c2d12;
+  white-space: nowrap;
 }
 
 .lunch-badge {
@@ -968,6 +1084,86 @@ summary:focus-visible {
   color: #7a5a12;
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+.lunch-warning-no-food {
+  margin-top: 0.15rem;
+  border-color: #e2a988;
+  background: #fcf1e8;
+  color: #7c2d12;
+}
+
+.map-legend {
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.map-legend-title {
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 0.35rem;
+}
+
+.map-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+
+.map-legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.22);
+  flex-shrink: 0;
+}
+
+.map-legend-restaurant {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  margin-left: -1.5px;
+}
+
+.restaurant-popup strong {
+  display: block;
+  font-size: 0.88rem;
+  color: #1f2b26;
+}
+
+.restaurant-popup-meta {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #9a3412;
+  margin-top: 0.15rem;
+  text-transform: capitalize;
+}
+
+.restaurant-popup-day {
+  font-size: 0.75rem;
+  color: #4f5f57;
+  margin-top: 0.15rem;
+}
+
+.restaurant-popup-coords {
+  font-size: 0.7rem;
+  color: #6b7a72;
+  margin-top: 0.2rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .share-box {

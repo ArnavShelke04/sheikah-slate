@@ -57,8 +57,13 @@ def get_routing(request: Request) -> RoutingProvider:
     return build_routing_provider()
 
 
+def get_dining(request: Request):
+    return getattr(request.app.state, "dining", None)
+
+
 DbSession = Annotated[Session, Depends(get_db)]
 RoutingDep = Annotated[RoutingProvider, Depends(get_routing)]
+DiningDep = Annotated[object, Depends(get_dining)]
 
 
 @router.get("", response_model=list[ItineraryOut])
@@ -83,6 +88,7 @@ async def create_itinerary(
     routing: RoutingDep,
     auth_session: AuthDbSession,
     current_user: OptionalUserDep,
+    dining: DiningDep,
 ):
     if payload.must_visit_ids:
         found = {
@@ -107,7 +113,9 @@ async def create_itinerary(
         transport_mode=payload.transport_mode,
     )
     try:
-        bundle = await create_plan_bundle(session, request, routing)
+        bundle = await create_plan_bundle(
+            session, request, routing, dining_provider=dining
+        )
         itinerary = save_new_itinerary(session, bundle)
         record_itinerary_owner(auth_session, itinerary.id, current_user)
         return itinerary_response(session, itinerary)

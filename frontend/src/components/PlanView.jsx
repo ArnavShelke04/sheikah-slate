@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatCategory, formatDistance, restaurantKey } from '../lib/map'
 import { fmtTime } from '../lib/time'
 
 const modeLabel = (mode) =>
@@ -13,6 +14,10 @@ export default function PlanView({
   prevStops,
   onBackHome,
   readOnly = false,
+  selectedDay = null,
+  onSelectDay,
+  onFocusRestaurant,
+  focusedRestaurantKey = '',
 }) {
   const [showAllExcluded, setShowAllExcluded] = useState(false)
 
@@ -24,12 +29,15 @@ export default function PlanView({
   })
   const lunchByDay = new Map()
   ;(plan?.lunch_breaks || []).forEach((lb) => {
-    lunchByDay.set(Number(lb.day_index) || 0, lb)
-    if (!grouped.has(Number(lb.day_index) || 0) && (lb.allocated || lb.warning)) {
-      grouped.set(Number(lb.day_index) || 0, [])
+    const d = Number(lb.day_index) || 0
+    lunchByDay.set(d, lb)
+    if (!grouped.has(d) && (lb.allocated || lb.warning)) {
+      grouped.set(d, [])
     }
   })
   const days = Array.from(grouped.entries()).sort((a, b) => a[0] - b[0])
+  const visibleDays =
+    selectedDay === null ? days : days.filter(([day]) => day === Number(selectedDay))
   const excluded = plan?.not_included || []
   const notices = plan?.notices || []
   const visibleExcluded = showAllExcluded ? excluded : excluded.slice(0, 15)
@@ -116,7 +124,33 @@ export default function PlanView({
           </div>
         ) : null}
 
-        {days.map(([day, stops]) => {
+        {days.length > 1 && onSelectDay ? (
+          <div className="day-filter-row" role="tablist" aria-label="Filter itinerary by day">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedDay === null}
+              className={`day-filter-btn ${selectedDay === null ? 'active' : ''}`}
+              onClick={() => onSelectDay(null)}
+            >
+              All days
+            </button>
+            {days.map(([day]) => (
+              <button
+                type="button"
+                role="tab"
+                key={`filter-day-${day}`}
+                aria-selected={selectedDay === day}
+                className={`day-filter-btn ${selectedDay === day ? 'active' : ''}`}
+                onClick={() => onSelectDay(day)}
+              >
+                {`Day ${day + 1}`}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {visibleDays.map(([day, stops]) => {
           const lb = lunchByDay.get(day)
           const timeline = [
             ...stops.map((s) => ({ kind: 'stop', sortTs: String(s.arrive_ts), seq: Number(s.seq), data: s })),
@@ -140,12 +174,61 @@ export default function PlanView({
 
               {timeline.map((item) => {
                 if (item.kind === 'lunch') {
+                  const lunchData = item.data
+                  const restaurants = lunchData.restaurants || []
                   return (
-                    <div className="lunch-card" key={`lunch-${day}`}>
-                      <span className="lunch-badge">Lunch break</span>
-                      <span className="lunch-time">
-                        {`${hmTime(item.data.start_ts)} – ${hmTime(item.data.end_ts)} · 60 min`}
-                      </span>
+                    <div className="lunch-card" key={`lunch-${day}`} data-lunch-id={lunchData.lunch_id || `lunch-day-${day + 1}`}>
+                      <div className="lunch-card-head">
+                        <span className="lunch-badge">Lunch break</span>
+                        <span className="lunch-time">
+                          {`${hmTime(lunchData.start_ts)} – ${hmTime(lunchData.end_ts)} · 60 min`}
+                        </span>
+                      </div>
+
+                      {lunchData.anchor_label ? (
+                        <div className="lunch-anchor">{lunchData.anchor_label}</div>
+                      ) : null}
+
+                      {restaurants.length > 0 ? (
+                        <div className="restaurant-section">
+                          <div className="restaurant-section-label">
+                            {`Nearby dining (${restaurants.length}) · click to locate on map`}
+                          </div>
+                          <ul className="restaurant-list">
+                            {restaurants.map((rest, idx) => {
+                              const key = restaurantKey(rest, lunchData)
+                              const isFocused = focusedRestaurantKey === key
+                              return (
+                                <li key={key || `rest-${day}-${idx}`}>
+                                  <button
+                                    type="button"
+                                    className={`restaurant-item ${isFocused ? 'active' : ''}`}
+                                    data-restaurant-id={rest.osm_id || ''}
+                                    onClick={() => onFocusRestaurant?.(rest, lunchData)}
+                                  >
+                                    <span className="restaurant-main">
+                                      <span className="restaurant-name">{rest.name}</span>
+                                      <span className="restaurant-cat">
+                                        {formatCategory(rest.category)}
+                                      </span>
+                                    </span>
+                                    <span className="restaurant-dist">
+                                      {formatDistance(rest.distance_m)}
+                                    </span>
+                                  </button>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        </div>
+                      ) : lunchData.warning ? (
+                        <div
+                          className="lunch-warning-inline lunch-warning-no-food"
+                          role="note"
+                        >
+                          {lunchData.warning}
+                        </div>
+                      ) : null}
                     </div>
                   )
                 }

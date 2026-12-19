@@ -189,12 +189,29 @@ class ItineraryCreate(BaseModel):
         return self
 
 
+class LunchRestaurantOut(BaseModel):
+    osm_id: str | None = None
+    name: str
+    category: str
+    lat: float
+    lon: float
+    distance_m: float
+    day_index: int
+    lunch_id: str
+    status: str = "open"
+
+
 class LunchBreakOut(BaseModel):
     day_index: int
     day_date: str
+    lunch_id: str = ""
     start_ts: datetime | None = None
     end_ts: datetime | None = None
     allocated: bool
+    anchor_lat: float | None = None
+    anchor_lon: float | None = None
+    anchor_label: str | None = None
+    restaurants: list[LunchRestaurantOut] = Field(default_factory=list)
     warning: str | None = None
 
 

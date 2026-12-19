@@ -34,11 +34,13 @@ from app.planner.optimizer import (
 )
 from app.planner.service import (
     _build_route_legs,
+    _serialize_lunch_breaks,
     avoid_polygons_for,
     create_plan_bundle,
     load_places,
     plan_snapshot,
     provider_name,
+    resolve_lunch_breaks,
 )
 from app.providers.base import NoSafeRouteError, RoutingProvider
 from app.providers.routing_estimated import build_routing_provider
@@ -375,6 +377,7 @@ class Replanner:
         freeze_minutes: int = 45,
         solver_time_limit_seconds: float = 5.0,
         resequence_time_limit_seconds: float = 2.0,
+        dining_provider=None,
     ) -> None:
         if session_factory is None:
             from app.db import get_session_factory
@@ -386,6 +389,7 @@ class Replanner:
         self.hub = hub or default_hub
         self.routing = routing or build_routing_provider()
         self.rules = rules or load_rules()
+        self.dining_provider = dining_provider
         self.debounce_seconds = debounce_seconds
         self.min_interval_seconds = min_interval_seconds
         self.freeze_minutes = freeze_minutes
@@ -755,6 +759,36 @@ class Replanner:
         itinerary.not_included = json.dumps(not_included)
         metadata = json.loads(itinerary.routing_metadata) if itinerary.routing_metadata else {}
         metadata["legs"] = legs
+        stop_dicts = [
+            {
+                "place_id": s.place_id,
+                "name": places[s.place_id].name if s.place_id in places else "",
+                "lat": places[s.place_id].lat if s.place_id in places else request.base_lat,
+                "lon": places[s.place_id].lon if s.place_id in places else request.base_lon,
+                "seq": s.seq,
+                "day_index": s.day_index,
+                "arrive_ts": s.arrive_ts,
+                "depart_ts": s.depart_ts,
+            }
+            for s in new_stops
+        ]
+        lunch_breaks, lunch_warnings = await resolve_lunch_breaks(
+            request,
+            stop_dicts,
+            legs,
+            load_time_rules(),
+            hazards=hazards,
+            rules=self.rules,
+            dining_provider=self.dining_provider,
+        )
+        metadata["lunch_breaks"] = _serialize_lunch_breaks(lunch_breaks)
+        base_notices = [
+            n
+            for n in metadata.get("notices", [])
+            if not str(n).startswith("Lunch break could not fit on day ")
+            and not str(n).startswith("No nearby restaurants found ")
+        ]
+        metadata["notices"] = list(dict.fromkeys([*base_notices, *lunch_warnings]))
         itinerary.routing_metadata = json.dumps(metadata)
         estimated = bool(getattr(self.routing, "estimated", False))
         itinerary.routing_estimated = estimated
