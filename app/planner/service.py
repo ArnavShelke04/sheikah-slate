@@ -848,6 +848,15 @@ def _restaurant_blocked(
     return False
 
 
+def _lunch_radii(base_radius_m: float, time_rules: dict, *, explicit: bool) -> list[float]:
+    """Radii to try in order: base radius, then wider steps from lunch.search_radii_m."""
+    if explicit:
+        return [base_radius_m]
+    steps = (time_rules.get("lunch") or {}).get("search_radii_m") or []
+    wider = sorted({float(r) for r in steps if float(r) > base_radius_m})
+    return [base_radius_m, *wider]
+
+
 async def resolve_lunch_breaks(
     request: PlanRequest,
     stops: list[dict],
@@ -871,6 +880,7 @@ async def resolve_lunch_breaks(
     provider = dining_provider or OverpassDiningProvider(settings=settings)
 
     breaks, warnings = _compute_lunch_breaks(request, stops, legs, time_rules)
+    radii = _lunch_radii(search_radius, time_rules, explicit=radius_m is not None)
 
     stops_by_day: dict[int, list[dict]] = {}
     for stop in stops:
@@ -904,46 +914,52 @@ async def resolve_lunch_breaks(
         lb["anchor_label"] = anchor_label
 
         try:
-            raw_pois = await provider.fetch_nearby(anchor_lat, anchor_lon, search_radius)
+            raw_pois = await provider.fetch_nearby(anchor_lat, anchor_lon, radii[-1])
         except Exception as exc:
             log.warning("Dining lookup failed for day %d: %s", day_index + 1, exc)
             raw_pois = []
 
+        used_radius = radii[0]
         candidates: list[dict] = []
-        seen_keys: set[tuple[str, int, int]] = set()
-        for poi in raw_pois:
-            dist_m = haversine_km((anchor_lat, anchor_lon), (poi.lat, poi.lon)) * 1000.0
-            if dist_m > search_radius:
-                continue
-            if _restaurant_blocked(
-                poi.lat, poi.lon, lb["start_ts"], lb["end_ts"], hazards, rules
-            ):
-                continue
-            dedupe_key = (norm_name(poi.name), round(poi.lat * 3000), round(poi.lon * 3000))
-            if dedupe_key in seen_keys:
-                continue
-            seen_keys.add(dedupe_key)
-            candidates.append(
-                {
-                    "osm_id": poi.osm_id,
-                    "name": poi.name,
-                    "category": poi.category,
-                    "lat": poi.lat,
-                    "lon": poi.lon,
-                    "distance_m": round(dist_m, 1),
-                    "day_index": day_index,
-                    "lunch_id": lunch_id,
-                    "status": "open",
-                }
-            )
+        for used_radius in radii:
+            candidates = []
+            seen_keys: set[tuple[str, int, int]] = set()
+            for poi in raw_pois:
+                dist_m = haversine_km((anchor_lat, anchor_lon), (poi.lat, poi.lon)) * 1000.0
+                if dist_m > used_radius:
+                    continue
+                if _restaurant_blocked(
+                    poi.lat, poi.lon, lb["start_ts"], lb["end_ts"], hazards, rules
+                ):
+                    continue
+                dedupe_key = (norm_name(poi.name), round(poi.lat * 3000), round(poi.lon * 3000))
+                if dedupe_key in seen_keys:
+                    continue
+                seen_keys.add(dedupe_key)
+                candidates.append(
+                    {
+                        "osm_id": poi.osm_id,
+                        "name": poi.name,
+                        "category": poi.category,
+                        "lat": poi.lat,
+                        "lon": poi.lon,
+                        "distance_m": round(dist_m, 1),
+                        "day_index": day_index,
+                        "lunch_id": lunch_id,
+                        "status": "open",
+                    }
+                )
+            if candidates:
+                break
 
         candidates.sort(key=lambda item: (item["distance_m"], item["name"].lower()))
         lb["restaurants"] = candidates[:cap]
+        lb["search_radius_m"] = used_radius
         if not lb["restaurants"]:
             hh1 = lb["start_ts"].strftime("%H:%M")
             hh2 = lb["end_ts"].strftime("%H:%M")
             msg = (
-                f"No nearby restaurants found within {search_radius / 1000.0:.1f} km "
+                f"No nearby restaurants found within {used_radius / 1000.0:.1f} km "
                 f"for Day {day_index + 1} lunch break ({hh1}-{hh2}) — "
                 "please pack food, snacks, and water."
             )

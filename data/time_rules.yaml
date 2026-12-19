@@ -36,6 +36,8 @@ lunch:
   duration_minutes: 60
   earliest_start_minutes: 720   # 12:00
   latest_start_minutes: 840     # 14:00
+  # Restaurant search widens through these radii when the base radius finds nothing.
+  search_radii_m: [2000, 5000, 10000]
 daily_window:
   start: "09:00"
   end: "19:00"

@@ -739,6 +739,48 @@ MUTANTS: list[Mutant] = [
         new="    bound = float(request.max_daily_drive_seconds)",
         test_target="tests/test_day_balance_lunch_break.py",
     ),
+    Mutant(
+        name="rules:theme_park_duration_reset",
+        rel_path="data/risk_rules.yaml",
+        old='  theme_park: 180',
+        new='  theme_park: 60',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
+    Mutant(
+        name="rules:nature_reserve_duration_reset",
+        rel_path="data/risk_rules.yaml",
+        old='  nature_reserve: 120',
+        new='  nature_reserve: 60',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
+    Mutant(
+        name="service:lunch_radii_keeps_narrower_steps",
+        rel_path="app/planner/service.py",
+        old='if float(r) > base_radius_m',
+        new='if float(r) < base_radius_m',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
+    Mutant(
+        name="service:lunch_fetch_uses_base_radius",
+        rel_path="app/planner/service.py",
+        old='fetch_nearby(anchor_lat, anchor_lon, radii[-1])',
+        new='fetch_nearby(anchor_lat, anchor_lon, radii[0])',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
+    Mutant(
+        name="service:lunch_radius_loop_never_stops",
+        rel_path="app/planner/service.py",
+        old='            if candidates:\n                break\n',
+        new='            if False:\n                break\n',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
+    Mutant(
+        name="service:lunch_explicit_radius_widens",
+        rel_path="app/planner/service.py",
+        old='    if explicit:\n        return [base_radius_m]',
+        new='    if False:\n        return [base_radius_m]',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
 ]
 
 

@@ -9,7 +9,7 @@
     "district_code": "22",
     "elevation_m": 1835.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -22,7 +22,7 @@
     "district_code": "25",
     "elevation_m": 2063.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -35,7 +35,7 @@
     "district_code": "21",
     "elevation_m": 5067.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -61,7 +61,7 @@
     "district_code": "24",
     "elevation_m": 3261.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -74,7 +74,7 @@
     "district_code": "23",
     "elevation_m": 3312.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -139,7 +139,7 @@
     "district_code": "23",
     "elevation_m": 2353.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -152,7 +152,7 @@
     "district_code": "20",
     "elevation_m": 4209.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -217,7 +217,7 @@
     "district_code": "16",
     "elevation_m": 2036.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -230,7 +230,7 @@
     "district_code": "20",
     "elevation_m": 3677.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -243,7 +243,7 @@
     "district_code": "18",
     "elevation_m": 704.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 90,
     "base_score": 8.5
   },
   {
@@ -256,7 +256,7 @@
     "district_code": "20",
     "elevation_m": 4642.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -282,7 +282,7 @@
     "district_code": "16",
     "elevation_m": 2740.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -295,7 +295,7 @@
     "district_code": "25",
     "elevation_m": 1015.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -334,7 +334,7 @@
     "district_code": "20",
     "elevation_m": 2635.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -412,7 +412,7 @@
     "district_code": "55",
     "elevation_m": 2017.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -425,7 +425,7 @@
     "district_code": "47",
     "elevation_m": 5074.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -451,7 +451,7 @@
     "district_code": "22",
     "elevation_m": 3062.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -477,7 +477,7 @@
     "district_code": "24",
     "elevation_m": 652.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -490,7 +490,7 @@
     "district_code": "19",
     "elevation_m": 3622.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -503,7 +503,7 @@
     "district_code": "19",
     "elevation_m": 3281.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -529,7 +529,7 @@
     "district_code": "16",
     "elevation_m": 951.0,
     "opening_hours": "10:00-17:00",
-    "visit_minutes": 60,
+    "visit_minutes": 90,
     "base_score": 8.5
   },
   {
@@ -542,7 +542,7 @@
     "district_code": "52",
     "elevation_m": 424.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -581,7 +581,7 @@
     "district_code": "20",
     "elevation_m": 3457.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -594,7 +594,7 @@
     "district_code": "47",
     "elevation_m": 4349.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.5
   },
   {
@@ -633,7 +633,7 @@
     "district_code": "49",
     "elevation_m": 602.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 90,
     "base_score": 8.0
   },
   {
@@ -646,7 +646,7 @@
     "district_code": "18",
     "elevation_m": 456.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 90,
     "base_score": 8.0
   },
   {
@@ -659,7 +659,7 @@
     "district_code": "18",
     "elevation_m": 1196.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 90,
     "base_score": 8.0
   },
   {
@@ -711,7 +711,7 @@
     "district_code": "48",
     "elevation_m": 1857.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 90,
     "base_score": 8.0
   },
   {
@@ -1062,7 +1062,7 @@
     "district_code": "19",
     "elevation_m": 2789.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 90,
     "base_score": 8.0
   },
   {
@@ -1374,7 +1374,7 @@
     "district_code": "24",
     "elevation_m": 907.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 90,
     "base_score": 8.0
   },
   {
@@ -1504,7 +1504,7 @@
     "district_code": "21",
     "elevation_m": 5704.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 8.0
   },
   {
@@ -1569,7 +1569,7 @@
     "district_code": "20",
     "elevation_m": 1229.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 90,
     "base_score": 8.0
   },
   {
@@ -1907,7 +1907,7 @@
     "district_code": "20",
     "elevation_m": 2667.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 7.5
   },
   {
@@ -1933,7 +1933,7 @@
     "district_code": "20",
     "elevation_m": 1942.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 7.5
   },
   {
@@ -1959,7 +1959,7 @@
     "district_code": "19",
     "elevation_m": 3999.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 7.5
   },
   {
@@ -2037,7 +2037,7 @@
     "district_code": "20",
     "elevation_m": 3734.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 7.5
   },
   {
@@ -2050,7 +2050,7 @@
     "district_code": "22",
     "elevation_m": 2802.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 7.5
   },
   {
@@ -2154,7 +2154,7 @@
     "district_code": "16",
     "elevation_m": 3136.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 7.5
   },
   {
@@ -2180,7 +2180,7 @@
     "district_code": "56",
     "elevation_m": 213.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 7.5
   },
   {
@@ -2687,7 +2687,7 @@
     "district_code": "49",
     "elevation_m": 888.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 7.0
   },
   {
@@ -3220,7 +3220,7 @@
     "district_code": "52",
     "elevation_m": 514.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 6.5
   },
   {
@@ -3324,7 +3324,7 @@
     "district_code": "49",
     "elevation_m": 2006.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 6.5
   },
   {
@@ -3337,7 +3337,7 @@
     "district_code": "18",
     "elevation_m": 1159.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 6.5
   },
   {
@@ -3350,7 +3350,7 @@
     "district_code": "51",
     "elevation_m": 374.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 6.5
   },
   {
@@ -3363,7 +3363,7 @@
     "district_code": "48",
     "elevation_m": 1964.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 6.5
   },
   {
@@ -3376,7 +3376,7 @@
     "district_code": "52",
     "elevation_m": 583.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 6.5
   },
   {
@@ -3389,7 +3389,7 @@
     "district_code": "49",
     "elevation_m": 607.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 180,
     "base_score": 6.5
   },
   {
@@ -3428,7 +3428,7 @@
     "district_code": "20",
     "elevation_m": 1874.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 6.5
   },
   {
@@ -3441,7 +3441,7 @@
     "district_code": "51",
     "elevation_m": 699.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 180,
     "base_score": 6.5
   },
   {
@@ -3454,7 +3454,7 @@
     "district_code": "21",
     "elevation_m": 3086.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 6.5
   },
   {
@@ -3467,7 +3467,7 @@
     "district_code": "18",
     "elevation_m": 1269.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 6.5
   },
   {
@@ -3506,7 +3506,7 @@
     "district_code": "23",
     "elevation_m": 2441.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 6.5
   },
   {
@@ -3532,7 +3532,7 @@
     "district_code": "51",
     "elevation_m": 386.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 180,
     "base_score": 6.5
   },
   {
@@ -3545,7 +3545,7 @@
     "district_code": "23",
     "elevation_m": 2106.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 6.5
   },
   {
@@ -3558,7 +3558,7 @@
     "district_code": "20",
     "elevation_m": 2038.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 180,
     "base_score": 6.5
   },
   {
@@ -3571,7 +3571,7 @@
     "district_code": "53",
     "elevation_m": 1924.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 6.5
   },
   {
@@ -3610,7 +3610,7 @@
     "district_code": "20",
     "elevation_m": 1876.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 6.5
   },
   {
@@ -3649,7 +3649,7 @@
     "district_code": "23",
     "elevation_m": 2679.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 180,
     "base_score": 6.5
   },
   {
@@ -3714,7 +3714,7 @@
     "district_code": "50",
     "elevation_m": 287.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 6.5
   },
   {
@@ -3766,7 +3766,7 @@
     "district_code": "53",
     "elevation_m": 1783.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 6.5
   },
   {
@@ -3779,7 +3779,7 @@
     "district_code": "16",
     "elevation_m": 1577.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 180,
     "base_score": 6.5
   },
   {
@@ -3805,7 +3805,7 @@
     "district_code": "51",
     "elevation_m": 2085.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 120,
     "base_score": 6.5
   },
   {
@@ -3831,7 +3831,7 @@
     "district_code": "52",
     "elevation_m": 348.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 90,
     "base_score": 6.0
   },
   {
@@ -3857,7 +3857,7 @@
     "district_code": "49",
     "elevation_m": 401.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 30,
     "base_score": 5.5
   },
   {
@@ -3870,7 +3870,7 @@
     "district_code": "52",
     "elevation_m": 341.0,
     "opening_hours": "09:00-18:00",
-    "visit_minutes": 60,
+    "visit_minutes": 20,
     "base_score": 5.5
   },
   {

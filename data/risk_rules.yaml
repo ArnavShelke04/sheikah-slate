@@ -61,4 +61,23 @@ visit_minutes:
   attraction: 60
   park: 60
   waterfall: 45
+  # Categories below were missing, so they silently got the 60 minute default.
+  theme_park: 180
+  zoo: 120
+  nature_reserve: 120
+  peak: 60
+  castle: 90
+  ruins: 60
+  archaeological_site: 60
+  monument: 30
+  memorial: 30
+  gallery: 60
+  artwork: 20
+  beach: 90
+  cave_entrance: 60
+  hot_spring: 60
+  camp_site: 60
+  water: 30
+  wood: 60
+  place_of_worship: 45
   default: 60

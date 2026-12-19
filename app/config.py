@@ -42,7 +42,7 @@ class Settings(BaseSettings):
 
     lunch_restaurant_radius_m: float = 2000.0
     lunch_restaurant_limit: int = 5
-    lunch_restaurant_timeout_seconds: float = 4.0
+    lunch_restaurant_timeout_seconds: float = 12.0
 
     freeze_minutes: int = 45
     log_level: str = "INFO"
