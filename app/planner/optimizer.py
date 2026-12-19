@@ -40,6 +40,7 @@ class PlanRequest:
     max_daily_drive_seconds: int = 8 * 3600
     daily_start: str = "09:00"
     daily_end: str = "19:00"
+    transport_mode: str = "car"
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,11 @@ def _build_days(request: PlanRequest, time_rules: dict) -> list[_Day]:
             day_number += 1
         current = current + timedelta(days=1)
     return days
+
+
+def _day_cost_factor(step: float, day_index: int) -> float:
+    """Drive-cost multiplier for a day: 1 + step * day_index (negative steps ignored)."""
+    return 1.0 + max(0.0, float(step)) * day_index
 
 
 def _ceil_seconds(value: float) -> int:
@@ -829,9 +835,39 @@ def _solve_with_ortools(
         drive_cb, 0, [int(request.max_daily_drive_seconds)] * day_count, True, "drive"
     )
 
-    routing.SetArcCostEvaluatorOfAllVehicles(
-        routing.RegisterTransitCallback(drive_callback)
+    # Front-load: driving on later days costs slightly more, so equal-value plans
+    # fill earlier days first (forecasts are also more reliable for earlier days).
+    # The step lives in data/time_rules.yaml under planning.day_cost_step.
+    day_cost_step = float(
+        (time_rules.get("planning") or {}).get("day_cost_step", 0.0)
     )
+    for d in range(day_count):
+        factor = _day_cost_factor(day_cost_step, d)
+
+        def day_cost_callback(
+            from_index: int, to_index: int, _factor: float = factor
+        ) -> int:
+            return int(round(drive_callback(from_index, to_index) * _factor))
+
+        routing.SetArcCostEvaluatorOfVehicle(
+            routing.RegisterTransitCallback(day_cost_callback), d
+        )
+
+    # Lunch is a real break in the time dimension: the slot reserved by _build_days
+    # cannot be spanned by a drive, so a post-solve lunch check always has room.
+    solver = routing.solver()
+    node_visit_transits = [
+        service_node(manager.IndexToNode(i)) for i in range(routing.Size())
+    ]
+    for d, day in enumerate(days):
+        if day.lunch_start is None or day.lunch_end is None:
+            continue
+        lunch_low = _ceil_seconds((day.lunch_start - request.start_ts).total_seconds())
+        lunch_len = int((day.lunch_end - day.lunch_start).total_seconds())
+        lunch_break = solver.FixedDurationIntervalVar(
+            lunch_low, lunch_low, lunch_len, False, f"lunch_day_{d}"
+        )
+        time_dim.SetBreakIntervalsOfVehicle([lunch_break], d, node_visit_transits)
 
     drive_dim = routing.GetDimensionOrDie("drive")
     for d in range(day_count):

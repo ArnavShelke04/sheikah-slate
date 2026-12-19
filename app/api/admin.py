@@ -10,7 +10,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.api.auth import AuthDbSession, extract_session_token
 from app.api.schemas import SimulateCreate
+from app.auth_db import UserAccount, UserSession, hash_token
 from app.config import Settings, get_settings
 from app.db import get_session_factory
 from app.events import bus
@@ -67,7 +69,9 @@ PollerDep = Annotated[RiskPoller, Depends(get_poller)]
 
 
 def require_admin_token(
+    request: Request,
     settings: SettingsDep,
+    auth_session: AuthDbSession,
     x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> None:
@@ -75,11 +79,26 @@ def require_admin_token(
     supplied = (x_admin_token or "").strip()
     if not supplied and authorization and authorization.lower().startswith("bearer "):
         supplied = authorization[7:].strip()
-    if not expected or not supplied or not hmac.compare_digest(supplied, expected):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="invalid or missing admin token",
-        )
+    if expected and supplied and hmac.compare_digest(supplied, expected):
+        return
+
+    raw_token = extract_session_token(request)
+    if raw_token:
+        sess = auth_session.get(UserSession, hash_token(raw_token))
+        if sess is not None and not sess.revoked and sess.expires_at > utcnow():
+            user = auth_session.get(UserAccount, sess.user_id)
+            if user is not None and user.is_active:
+                if user.role == "admin":
+                    return
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="admin role required",
+                )
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="invalid or missing admin token",
+    )
 
 
 def _resolve_district(index: DistrictIndex, query: str) -> District | None:

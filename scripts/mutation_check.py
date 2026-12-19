@@ -190,7 +190,7 @@ MUTANTS: list[Mutant] = [
         rel_path="scripts/seed_region.py",
         old="        if idx > 0:\n            await sleep_fn(OVERPASS_TILE_GAP_SECONDS)",
         new="        if False:\n            await sleep_fn(OVERPASS_TILE_GAP_SECONDS)",
-        test_target="tests/test_seed_a2.py",
+        test_target="tests/test_seed_strict_a2.py",
     ),
     Mutant(
         name="user_lists:skip_score_boost",
@@ -248,11 +248,555 @@ MUTANTS: list[Mutant] = [
         new="        self.estimated = False\n        if self.allow_osrm_fallback:",
         test_target="tests/test_valhalla_a6.py",
     ),
+    Mutant(
+        name="seed_file:skip_osm_id_dedupe",
+        rel_path="app/api/places.py",
+        old='                if (entry.get("osm_id") and p.osm_id == entry.get("osm_id"))',
+        new="                if False",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="seed_file:skip_name_distance_dedupe",
+        rel_path="app/api/places.py",
+        old=(
+            "                    norm_name(p.name) == norm_name(entry[\"name\"])\n"
+            "                    and _haversine_meters(p.lat, p.lon, lat, lon) <= dedupe_radius_m"
+        ),
+        new=(
+            "                    norm_name(p.name) == norm_name(entry[\"name\"])\n"
+            "                    and False"
+        ),
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="tiles:include_empty_gap_tiles",
+        rel_path="scripts/seed_region.py",
+        old="            if any(tile_box.intersects(poly) for poly in shapes):",
+        new="            if True:",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="tiles:require_all_districts_intersect",
+        rel_path="scripts/seed_region.py",
+        old="            if any(tile_box.intersects(poly) for poly in shapes):",
+        new="            if all(tile_box.intersects(poly) for poly in shapes):",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="overpass:skip_fallback_mirrors",
+        rel_path="app/providers/osm_overpass.py",
+        old=(
+            "            urls = list(dict.fromkeys("
+            "[self.settings.overpass_url, *FALLBACK_OVERPASS_URLS]))"
+        ),
+        new="            urls = [self.settings.overpass_url]",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="overpass:do_not_catch_provider_error",
+        rel_path="app/providers/osm_overpass.py",
+        old="                except ProviderError as exc:",
+        new="                except ValueError as exc:",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="tile_split:disable_subdivision",
+        rel_path="scripts/seed_region.py",
+        old="        if depth < 1 and (north - south) > 0.35 and (east - west) > 0.35:",
+        new="        if False:",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="tile_split:depth_never_splits",
+        rel_path="scripts/seed_region.py",
+        old="        if depth < 1 and (north - south) > 0.35 and (east - west) > 0.35:",
+        new="        if depth < 0 and (north - south) > 0.35 and (east - west) > 0.35:",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="openmeteo:batch_size_too_large",
+        rel_path="app/providers/weather_openmeteo.py",
+        old="BATCH_SIZE = 50",
+        new="BATCH_SIZE = 5000",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="openmeteo:forecast_batch_step_doubled",
+        rel_path="app/providers/weather_openmeteo.py",
+        old="        for offset in range(0, len(cells), BATCH_SIZE):",
+        new="        for offset in range(0, len(cells), BATCH_SIZE * 2):",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="openmeteo:elevation_batch_step_doubled",
+        rel_path="app/providers/weather_openmeteo.py",
+        old="            for offset in range(0, len(unique), BATCH_SIZE):",
+        new="            for offset in range(0, len(unique), BATCH_SIZE * 2):",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="http:leak_bad_json_value_error",
+        rel_path="app/providers/http.py",
+        old="        except (_RetryableStatus, httpx.HTTPError, ValueError) as exc:",
+        new="        except (_RetryableStatus, httpx.HTTPError) as exc:",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="http:ignore_json_body",
+        rel_path="app/providers/http.py",
+        old="                    payload = response.json()",
+        new="                    payload = {}",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="routing:valhalla_cooldown_zero",
+        rel_path="app/providers/routing_estimated.py",
+        old="            unhealthy_cooldown_seconds=30.0,",
+        new="            unhealthy_cooldown_seconds=0.0,",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="valhalla:disable_cooldown_check",
+        rel_path="app/providers/routing_valhalla.py",
+        old=(
+            "        return self.unhealthy_cooldown_seconds > 0 "
+            "and time.monotonic() < self._unhealthy_until"
+        ),
+        new="        return False",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="valhalla:mark_unhealthy_no_duration",
+        rel_path="app/providers/routing_valhalla.py",
+        old=(
+            "            self._unhealthy_until = "
+            "time.monotonic() + self.unhealthy_cooldown_seconds"
+        ),
+        new="            self._unhealthy_until = time.monotonic()",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="routing:ignore_shared_state_provider",
+        rel_path="app/api/itineraries.py",
+        old="    if shared is not None:\n        return shared",
+        new="    if False:\n        return shared",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="routing:build_new_provider_per_request",
+        rel_path="app/api/itineraries.py",
+        old="    if shared is not None:\n        return shared",
+        new="    if shared is not None:\n        return build_routing_provider()",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="main:do_not_store_routing_on_app_state",
+        rel_path="app/main.py",
+        old="    app.state.routing = routing",
+        new="    app.state.routing = None",
+        test_target="tests/test_commit_81ef7bd_a2.py",
+    ),
+    Mutant(
+        name="routing_estimated:silence_warning",
+        rel_path="app/providers/routing_estimated.py",
+        old="        log.warning(\n            \"ROUTING_PROVIDER=estimated:",
+        new="        log.debug(\n            \"ROUTING_PROVIDER=estimated:",
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="valhalla:estimated_getter_uses_shared_attr",
+        rel_path="app/providers/routing_valhalla.py",
+        old="        return self._estimated_var.get()",
+        new='        return getattr(self, "_estimated_shared", False)',
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="valhalla:estimated_setter_uses_shared_attr",
+        rel_path="app/providers/routing_valhalla.py",
+        old="        self._estimated_var.set(bool(value))",
+        new="        self._estimated_shared = bool(value)",
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="deploy:env_example_estimated_default",
+        rel_path=".env.example",
+        old="ROUTING_PROVIDER=valhalla",
+        new="ROUTING_PROVIDER=estimated",
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="deploy:compose_estimated_default",
+        rel_path="docker-compose.yml",
+        old="${ROUTING_PROVIDER:-valhalla}",
+        new="${ROUTING_PROVIDER:-estimated}",
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="deploy:tiles_script_skips_tar_build",
+        rel_path="scripts/build_valhalla_tiles.sh",
+        old="  -e build_tar=True \\",
+        new="  -e build_tar=False \\",
+        test_target="tests/test_valhalla_deploy_a2.py",
+    ),
+    Mutant(
+        name="seed_file:point_to_old_synthetic_file",
+        rel_path="scripts/seed_region.py",
+        old='SEED_FILE = SEED_DIR / "places_2026-12-18.json"',
+        new='SEED_FILE = SEED_DIR / "places_seed.json"',
+        test_target="tests/test_seed_dated_a2.py",
+    ),
+    Mutant(
+        name="main:auto_seed_old_synthetic_file",
+        rel_path="app/main.py",
+        old='        seed_path = DATA_DIR / "seed" / "places_2026-12-18.json"',
+        new='        seed_path = DATA_DIR / "seed" / "places_seed.json"',
+        test_target="tests/test_seed_dated_a2.py",
+    ),
+    Mutant(
+        name="main:auto_seed_wrong_log_count",
+        rel_path="app/main.py",
+        old='            log.info("Loaded %d seed places from %s", added, seed_path)',
+        new='            log.info("Loaded %d seed places from %s", 0, seed_path)',
+        test_target="tests/test_seed_dated_a2.py",
+    ),
+    Mutant(
+        name="overpass:drop_mail_ru_fallback",
+        rel_path="app/providers/osm_overpass.py",
+        old='    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",\n',
+        new="",
+        test_target="tests/test_overpass_fallback_a2.py",
+    ),
+    Mutant(
+        name="overpass:mail_ru_after_private_coffee",
+        rel_path="app/providers/osm_overpass.py",
+        old=(
+            "FALLBACK_OVERPASS_URLS = (\n"
+            '    "https://overpass-api.de/api/interpreter",\n'
+            '    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",\n'
+            '    "https://overpass.private.coffee/api/interpreter",\n'
+            ")"
+        ),
+        new=(
+            "FALLBACK_OVERPASS_URLS = (\n"
+            '    "https://overpass-api.de/api/interpreter",\n'
+            '    "https://overpass.private.coffee/api/interpreter",\n'
+            '    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",\n'
+            ")"
+        ),
+        test_target="tests/test_overpass_fallback_a2.py",
+    ),
+    Mutant(
+        name="optimizer:clock_error_wrong_exception",
+        rel_path="app/planner/optimizer.py",
+        old="    except (AttributeError, ValueError) as exc:",
+        new="    except (AttributeError,) as exc:",
+        test_target="tests/test_optimizer_spec_a2.py",
+    ),
+    Mutant(
+        name="optimizer:invalid_hazard_window_still_blocks",
+        rel_path="app/planner/optimizer.py",
+        old="    if hazard.level < 2 or hazard.valid_to <= hazard.valid_from:",
+        new="    if hazard.level < 2 and hazard.valid_to <= hazard.valid_from:",
+        test_target="tests/test_optimizer_spec_a2.py",
+    ),
+    Mutant(
+        name="service:outside_window_reason_wrong",
+        rel_path="app/planner/service.py",
+        old="        has_openings = False\n",
+        new="        has_openings = True\n",
+        test_target="tests/test_planner_service_cov_a2.py",
+    ),
+    Mutant(
+        name="service:drive_limit_reason_wrong",
+        rel_path="app/planner/service.py",
+        old='        return prefix + "drive time exceeds daily driving limit"',
+        new='        return prefix + "drive time unavailable"',
+        test_target="tests/test_planner_service_cov_a2.py",
+    ),
+    Mutant(
+        name="service:skip_level2_route_penalty",
+        rel_path="app/planner/service.py",
+        old="                if reasons:\n                    seconds *= 1.5",
+        new="                if reasons:\n                    seconds *= 1.0",
+        test_target="tests/test_planner_service_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:finite_travel_accepts_bool",
+        rel_path="app/planner/replanner.py",
+        old="    if isinstance(value, bool) or not isinstance(value, (int, float)):",
+        new="    if not isinstance(value, (int, float)):",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:lunch_overlap_too_strict",
+        rel_path="app/planner/replanner.py",
+        old="            if stop_arrive < lunch_end and stop_depart > lunch_start:",
+        new="            if stop_arrive < lunch_end or stop_depart > lunch_start:",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:legs_fallback_ignores_geometry",
+        rel_path="app/planner/replanner.py",
+        old="        if stop.leg_geometry:",
+        new="        if False:",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:resequence_frozen_recomputed",
+        rel_path="app/planner/replanner.py",
+        old=(
+            "            if stop.place_id in frozen:\n"
+            "                if current_time + timedelta(seconds=travel) > stop.arrive_ts:"
+        ),
+        new=(
+            "            if False:\n"
+            "                if current_time + timedelta(seconds=travel) > stop.arrive_ts:"
+        ),
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:resequence_unchanged_returns_outcome",
+        rel_path="app/planner/replanner.py",
+        old="        if not changed_any:\n            return None",
+        new="        if False:\n            return None",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:resolve_keeps_duplicate_dropped",
+        rel_path="app/planner/replanner.py",
+        old="            if item.place_id in selected_ids or item.place_id in seen_dropped:",
+        new="            if item.place_id in selected_ids:",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="replanner:keep_null_dropped_item",
+        rel_path="app/planner/replanner.py",
+        old="            if item.place_id is None:\n                continue",
+        new="            if item.place_id is None:\n                pass",
+        test_target="tests/test_replanner_spec_cov_a2.py",
+    ),
+    Mutant(
+        name="seed_strict:tile_rounding_two_places",
+        rel_path="scripts/seed_region.py",
+        old=(
+            "                    (round(lat, 4), round(lon, 4), round(next_lat, 4),"
+            " round(next_lon, 4))"
+        ),
+        new=(
+            "                    (round(lat, 2), round(lon, 2), round(next_lat, 2),"
+            " round(next_lon, 2))"
+        ),
+        test_target="tests/test_seed_strict_a2.py",
+    ),
+    Mutant(
+        name="seed_strict:double_added_count",
+        rel_path="app/api/places.py",
+        old="        added += 1\n    session.commit()\n    return added",
+        new="        added += 2\n    session.commit()\n    return added",
+        test_target="tests/test_seed_strict_a2.py",
+    ),
+    Mutant(
+        name="seed_strict:default_hours_changed",
+        rel_path="scripts/seed_region.py",
+        old='DEFAULT_HOURS = "09:00-18:00"',
+        new='DEFAULT_HOURS = "08:00-18:00"',
+        test_target="tests/test_seed_strict_a2.py",
+    ),
+    Mutant(
+        name="seed_strict:bbox_filter_inverted",
+        rel_path="app/api/places.py",
+        old="    if bbox is not None:",
+        new="    if bbox is None:",
+        test_target="tests/test_seed_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:compose_drop_https_port",
+        rel_path="docker-compose.yml",
+        old='      - "443:443"',
+        new='      - "444:443"',
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:ci_fetch_depth_shallow",
+        rel_path=".github/workflows/ci.yml",
+        old="          fetch-depth: 0",
+        new="          fetch-depth: 1",
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:ci_guard_base_ref_main",
+        rel_path=".github/workflows/ci.yml",
+        old='run: bash scripts/check_tests_frozen.sh "origin/${{ github.base_ref }}"',
+        new='run: bash scripts/check_tests_frozen.sh "origin/main"',
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:ci_push_branch_develop",
+        rel_path=".github/workflows/ci.yml",
+        old="    branches: [main]",
+        new="    branches: [develop]",
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:env_example_domain_changed",
+        rel_path=".env.example",
+        old="DOMAIN=example.com",
+        new="DOMAIN=example.org",
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:caddy_flush_interval_changed",
+        rel_path="deploy/Caddyfile",
+        old="		flush_interval -1",
+        new="		flush_interval 0",
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:simulate_never_published",
+        rel_path="app/api/admin.py",
+        old=(
+            '        "level": payload.level,\n'
+            '        "published": event is not None,\n'
+            '        "changed_place_ids": event.place_ids if event else [],'
+        ),
+        new=(
+            '        "level": payload.level,\n'
+            '        "published": False,\n'
+            '        "changed_place_ids": event.place_ids if event else [],'
+        ),
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+    Mutant(
+        name="deploy_strict:simulate_drop_changed_ids",
+        rel_path="app/api/admin.py",
+        old=(
+            '        "level": payload.level,\n'
+            '        "published": event is not None,\n'
+            '        "changed_place_ids": event.place_ids if event else [],'
+        ),
+        new=(
+            '        "level": payload.level,\n'
+            '        "published": event is not None,\n'
+            '        "changed_place_ids": [],'
+        ),
+        test_target="tests/test_deploy_strict_a2.py",
+    ),
+
+    Mutant(
+        name="api_lifespan:skip_replanner_start",
+        rel_path="app/api/__init__.py",
+        old="    await start_default_replanner()",
+        new="    pass",
+        test_target="tests/test_replanner_worker_b.py",
+    ),
+    Mutant(
+        name="api_lifespan:skip_replanner_stop",
+        rel_path="app/api/__init__.py",
+        old="        await stop_default_replanner()",
+        new="        pass",
+        test_target="tests/test_replanner_worker_b.py",
+    ),
+
+    Mutant(
+        name="optimizer:lunch_break_not_added",
+        rel_path="app/planner/optimizer.py",
+        old="        time_dim.SetBreakIntervalsOfVehicle([lunch_break], d, node_visit_transits)",
+        new="        pass",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="optimizer:lunch_break_zero_length",
+        rel_path="app/planner/optimizer.py",
+        old="        lunch_len = int((day.lunch_end - day.lunch_start).total_seconds())",
+        new="        lunch_len = 0",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="optimizer:day_cost_step_ignored",
+        rel_path="app/planner/optimizer.py",
+        old="    return 1.0 + max(0.0, float(step)) * day_index",
+        new="    return 1.0",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="optimizer:day_cost_step_reversed",
+        rel_path="app/planner/optimizer.py",
+        old="    return 1.0 + max(0.0, float(step)) * day_index",
+        new="    return 1.0 + max(0.0, float(step)) * (2 - day_index)",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="service:candidate_bound_cap_ignored",
+        rel_path="app/planner/service.py",
+        old="        bound = min(bound, float(cap_minutes) * 60.0)",
+        new="        bound = bound",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="service:candidate_bound_full_daily_drive",
+        rel_path="app/planner/service.py",
+        old="    bound = request.max_daily_drive_seconds / 2.0",
+        new="    bound = float(request.max_daily_drive_seconds)",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="rules:theme_park_duration_reset",
+        rel_path="data/risk_rules.yaml",
+        old='  theme_park: 180',
+        new='  theme_park: 60',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
+    Mutant(
+        name="rules:nature_reserve_duration_reset",
+        rel_path="data/risk_rules.yaml",
+        old='  nature_reserve: 120',
+        new='  nature_reserve: 60',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
+    Mutant(
+        name="service:lunch_radii_keeps_narrower_steps",
+        rel_path="app/planner/service.py",
+        old='if float(r) > base_radius_m',
+        new='if float(r) < base_radius_m',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
+    Mutant(
+        name="service:lunch_fetch_uses_base_radius",
+        rel_path="app/planner/service.py",
+        old='fetch_nearby(anchor_lat, anchor_lon, radii[-1])',
+        new='fetch_nearby(anchor_lat, anchor_lon, radii[0])',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
+    Mutant(
+        name="service:lunch_radius_loop_never_stops",
+        rel_path="app/planner/service.py",
+        old='            if candidates:\n                break\n',
+        new='            if False:\n                break\n',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
+    Mutant(
+        name="service:lunch_explicit_radius_widens",
+        rel_path="app/planner/service.py",
+        old='    if explicit:\n        return [base_radius_m]',
+        new='    if False:\n        return [base_radius_m]',
+        test_target="tests/test_visit_durations_lunch_radius.py",
+    ),
 ]
 
 
 def _copy_repo(dest: Path) -> None:
-    for item in ("app", "tests", "data", "web", "scripts", "pyproject.toml"):
+    for item in (
+        "app",
+        "tests",
+        "data",
+        "web",
+        "scripts",
+        "deploy",
+        ".github",
+        "pyproject.toml",
+        ".env.example",
+        "docker-compose.yml",
+    ):
         src = ROOT / item
         if src.is_dir():
             shutil.copytree(src, dest / item)

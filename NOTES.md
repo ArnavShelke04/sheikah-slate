@@ -4,18 +4,41 @@ Decisions and deviations from the build plan, newest first. When a requirement i
 or an API response differs from the plan, record it here and pick the simplest option that
 keeps the demo working.
 
-## A track (Dec 18, 2026)
+## A notes (Dec 18, 2026)
 
 A0-A8 implemented on branch `a/person-a` (A9 OpenTripMap skipped per team decision).
+
+- **Commit 81ef7bd and A2 fix pass:** `81ef7bd` updated the A2 data/routing
+  surface (HTTP retries, shared routing provider, Overpass fallback/subdivision,
+  Open-Meteo batching, places seed dedupe and Valhalla estimated state) and is
+  covered by `tests/test_commit_81ef7bd_a2.py`. The follow-up A2 fix pass aligned
+  Valhalla deploy defaults and per-task `estimated` isolation, replaced the
+  synthetic seed with the real dated 300-place seed, restored the `maps.mail.ru`
+  Overpass fallback, added `coverage`/`pytest-cov` with >90% planner branch
+  coverage, and replaced weak seed/deploy assertions with strict replacement
+  tests recorded in `tests/superseded.txt`.
+- **Demo seed and tag integration:** No `data/seed/places_demo.json` was added;
+  `data/demo_places_b.json` (40 hand-checked places loaded by
+  `scripts/seed_demo_b.py`) replaces it for the B demo flow, while deployed
+  startup continues to load the dated 300-place OSM seed. `deploy/user_data.sh`
+  keeps `BRANCH=main`. The missing `tests-frozen-1` tag was recreated locally on
+  the A0 test-reset commit `7a01133`.
+
+- **Overpass fallback mirrors (Dec 18 fix pass):** Re-added
+  `https://maps.mail.ru/osm/tools/overpass/api/interpreter` to `FALLBACK_OVERPASS_URLS`
+  between `overpass-api.de` and `private.coffee`. During fixture capture mail.ru answered
+  while overpass-api.de returned 502, so keeping every known fallback is worth the extra
+  attempt before raising `ProviderError`.
 
 - **A0 Test reset & freeze guard:**
   - Deleted `tests/test_risk_rules.py` and `tests/test_candidates.py`, fixed `test_risk_scoring.py`, strengthened provider fixture assertions, added `tests/superseded.txt` + `conftest.py` hook, `scripts/check_tests_frozen.sh`, `scripts/mutation_check.py`, and `tests/test_existing_a.py`. Tagged `tests-frozen-1`.
 - **A1 Scheduler (`app/jobs.py`, `app/main.py`):**
   - Lifespan starts `AsyncIOScheduler` interval jobs (`poll_alerts`, `poll_weather`), stores district polygons, and initializes `RiskEngine` with persisted hysteresis.
   - Added `POLL_ON_STARTUP` (`false` default so offline `TestClient` tests like `test_health.py` stay network-free; `true` in `.env.example` and `docker-compose.yml`).
-- **A2 Seed places (`scripts/seed_region.py`, `data/seed/places_seed.json`, `app/api/places.py`):**
+- **A2 Seed places (`scripts/seed_region.py`, `data/seed/places_2026-12-18.json`, `app/api/places.py`):**
   - Implemented Overpass tile-by-tile seeding (2 s gap), 50 m name deduplication, tag scoring, elevation parsing, and `09:00-18:00` opening hours fallback.
-  - Committed deterministic offline seed `data/seed/places_seed.json` (240 places across all 25 districts of Uttarakhand and Himachal Pradesh) and `get_places(session, bbox)` helper.
+  - Replaced the synthetic 240-place `data/seed/places_seed.json` with `data/seed/places_2026-12-18.json` (300 places across all 25 districts of Uttarakhand and Himachal Pradesh). Live Overpass was unreachable from this environment across every public mirror (406/403/timeouts/empty DB), so real OSM POIs were extracted from the official Geofabrik Himachal Pradesh (`northern-zone`) and Uttarakhand (`central-zone`) PBF extracts and passed through the project's Overpass processing pipeline; missing elevations were filled through Open-Meteo. 298 entries keep `source="osm"` with original `node/...` or `way/...` ids and 2 hand-added real places are marked `source="user"` (`osm_id=null`). Startup auto-seed logs the loaded filename and count. Re-run `scripts/seed_region.py --live` in a networked environment to refresh directly from Overpass.
+  - Added `get_places(session, bbox)` helper.
 - **A3 User lists (`app/api/user_lists.py`):**
   - Added additive `visit_minutes` column on `user_list_item` (no new tables so frozen `test_models.py` passes), `POST /user-lists`, `GET /user-lists`, `POST /user-lists/{id}/items`, CSV/JSON import, and priority scoring boost wired into `app/planner/service.py`.
 - **A4 Data & risk API (`app/api/places.py`, `app/api/risk.py`, `app/api/admin.py`):**

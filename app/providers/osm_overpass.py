@@ -21,6 +21,13 @@ def build_query(south: float, west: float, north: float, east: float) -> str:
     return QUERY_TEMPLATE.replace("{{bbox}}", bbox)
 
 
+FALLBACK_OVERPASS_URLS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+)
+
+
 class OverpassPoiProvider:
     def __init__(
         self,
@@ -43,11 +50,22 @@ class OverpassPoiProvider:
         else:
             assert self.http is not None
             query = build_query(south, west, north, east)
-            payload = await self.http.post_json(
-                self.settings.overpass_url,
-                data={"data": query},
-                cache_ttl=86400,
-            )
+            urls = list(dict.fromkeys([self.settings.overpass_url, *FALLBACK_OVERPASS_URLS]))
+            last_exc: ProviderError | None = None
+            payload = None
+            for url in urls:
+                try:
+                    payload = await self.http.post_json(
+                        url,
+                        data={"data": query},
+                        cache_ttl=86400,
+                    )
+                    break
+                except ProviderError as exc:
+                    last_exc = exc
+            if payload is None:
+                assert last_exc is not None
+                raise last_exc
         return parse_overpass(payload)
 
 

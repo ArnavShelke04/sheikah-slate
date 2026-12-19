@@ -10,6 +10,8 @@ services:
     environment:
       DB_PATH: /data/tourism.db
       VALHALLA_URL: http://valhalla:8002
+      # Deployed stack defaults to Valhalla; set ROUTING_PROVIDER=estimated for dev.
+      ROUTING_PROVIDER: ${ROUTING_PROVIDER:-valhalla}
       POLL_ON_STARTUP: ${POLL_ON_STARTUP:-true}
     volumes:
       - ./data:/data

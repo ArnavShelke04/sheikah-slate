@@ -145,6 +145,9 @@ class StopOut(BaseModel):
     reasons: list[str] = Field(default_factory=list)
 
 
+TransportMode = Literal["car", "van", "bus", "bike", "scooter"]
+
+
 class ItineraryCreate(BaseModel):
     base_lat: float
     base_lon: float
@@ -156,6 +159,7 @@ class ItineraryCreate(BaseModel):
     max_daily_drive_seconds: int = Field(default=8 * 3600, gt=0)
     daily_start: str = "09:00"
     daily_end: str = "19:00"
+    transport_mode: TransportMode = "car"
 
     @field_validator("start_ts", "end_ts")
     @classmethod
@@ -185,6 +189,38 @@ class ItineraryCreate(BaseModel):
         return self
 
 
+class LunchRestaurantOut(BaseModel):
+    osm_id: str | None = None
+    name: str
+    category: str
+    lat: float
+    lon: float
+    distance_m: float
+    day_index: int
+    lunch_id: str
+    status: str = "open"
+
+
+class LunchBreakOut(BaseModel):
+    day_index: int
+    day_date: str
+    lunch_id: str = ""
+    start_ts: datetime | None = None
+    end_ts: datetime | None = None
+    allocated: bool
+    anchor_lat: float | None = None
+    anchor_lon: float | None = None
+    anchor_label: str | None = None
+    restaurants: list[LunchRestaurantOut] = Field(default_factory=list)
+    warning: str | None = None
+
+
+class ShareLinkOut(BaseModel):
+    itinerary_id: int
+    share_token: str
+    share_url: str
+
+
 class ItineraryOut(BaseModel):
     id: int
     version: int
@@ -199,10 +235,12 @@ class ItineraryOut(BaseModel):
     max_daily_drive_seconds: int
     daily_start: str
     daily_end: str
+    transport_mode: str = "car"
     routing_estimated: bool
     routing_provider: str
     stops: list[StopOut] = Field(default_factory=list)
     legs: list[LegOut] = Field(default_factory=list)
+    lunch_breaks: list[LunchBreakOut] = Field(default_factory=list)
     not_included: list[NotIncludedOut] = Field(default_factory=list)
     notices: list[str] = Field(default_factory=list)
 

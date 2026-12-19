@@ -30,6 +30,7 @@ DEFAULT_MIN_INTERVALS: dict[str, float] = {
     "nominatim.openstreetmap.org": 1.0,
     "router.project-osrm.org": 1.0,
     "overpass-api.de": 2.0,
+    "overpass.private.coffee": 2.0,
     "maps.mail.ru": 2.0,
 }
 
@@ -166,7 +167,7 @@ class HttpClient:
                         raise _RetryableStatus(response)
                     response.raise_for_status()
                     payload = response.json()
-        except (_RetryableStatus, httpx.HTTPError) as exc:
+        except (_RetryableStatus, httpx.HTTPError, ValueError) as exc:
             raise ProviderError(f"{method} {url} failed: {exc}") from exc
 
         if cache_ttl > 0:

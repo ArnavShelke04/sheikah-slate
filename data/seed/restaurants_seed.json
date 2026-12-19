@@ -1,0 +1,247 @@
+[
+  {
+    "osm_id": "seed/dehradun-1",
+    "name": "Kumar Vegetarian",
+    "category": "restaurant",
+    "lat": 30.3156,
+    "lon": 78.0318
+  },
+  {
+    "osm_id": "seed/dehradun-2",
+    "name": "Kalsang Friends Corner",
+    "category": "restaurant",
+    "lat": 30.3241,
+    "lon": 78.0419
+  },
+  {
+    "osm_id": "seed/dehradun-3",
+    "name": "Elloras Melting Moments",
+    "category": "cafe",
+    "lat": 30.3228,
+    "lon": 78.0405
+  },
+  {
+    "osm_id": "seed/dehradun-4",
+    "name": "Doon Darbar",
+    "category": "restaurant",
+    "lat": 30.3178,
+    "lon": 78.0342
+  },
+  {
+    "osm_id": "seed/dehradun-5",
+    "name": "Anandam Sweets & Restaurant",
+    "category": "restaurant",
+    "lat": 30.3204,
+    "lon": 78.0365
+  },
+  {
+    "osm_id": "seed/dehradun-6",
+    "name": "Subhash Nagar Fast Food Corner",
+    "category": "fast_food",
+    "lat": 30.2994,
+    "lon": 78.0298
+  },
+  {
+    "osm_id": "seed/dehradun-7",
+    "name": "Doon Spice Kitchen",
+    "category": "restaurant",
+    "lat": 30.3021,
+    "lon": 78.0312
+  },
+  {
+    "osm_id": "seed/dehradun-8",
+    "name": "Turner Road Cafe",
+    "category": "cafe",
+    "lat": 30.2958,
+    "lon": 78.0274
+  },
+  {
+    "osm_id": "seed/dehradun-9",
+    "name": "Clement Town Bistro",
+    "category": "restaurant",
+    "lat": 30.2642,
+    "lon": 78.0068
+  },
+  {
+    "osm_id": "seed/dehradun-10",
+    "name": "Robbers Cave Hill Cafe",
+    "category": "cafe",
+    "lat": 30.3746,
+    "lon": 78.0619
+  },
+  {
+    "osm_id": "seed/dehradun-11",
+    "name": "FRI Campus Canteen",
+    "category": "fast_food",
+    "lat": 30.3434,
+    "lon": 78.0005
+  },
+  {
+    "osm_id": "seed/dehradun-12",
+    "name": "Tapkeshwar Bhojanalaya",
+    "category": "restaurant",
+    "lat": 30.3558,
+    "lon": 78.0112
+  },
+  {
+    "osm_id": "seed/mussoorie-1",
+    "name": "Kalsang Mussoorie",
+    "category": "restaurant",
+    "lat": 30.4568,
+    "lon": 78.0706
+  },
+  {
+    "osm_id": "seed/mussoorie-2",
+    "name": "Chick Chocolate",
+    "category": "cafe",
+    "lat": 30.4573,
+    "lon": 78.0672
+  },
+  {
+    "osm_id": "seed/mussoorie-3",
+    "name": "Lovely Omelette Centre",
+    "category": "fast_food",
+    "lat": 30.4611,
+    "lon": 78.0631
+  },
+  {
+    "osm_id": "seed/mussoorie-4",
+    "name": "Urban Turban Bistro",
+    "category": "restaurant",
+    "lat": 30.4589,
+    "lon": 78.0664
+  },
+  {
+    "osm_id": "seed/mussoorie-5",
+    "name": "Char Dukan Cafe",
+    "category": "cafe",
+    "lat": 30.4712,
+    "lon": 78.0958
+  },
+  {
+    "osm_id": "seed/mussoorie-6",
+    "name": "George Everest View Cafe",
+    "category": "cafe",
+    "lat": 30.4609,
+    "lon": 78.0185
+  },
+  {
+    "osm_id": "seed/shimla-1",
+    "name": "Indian Coffee House Shimla",
+    "category": "cafe",
+    "lat": 31.1041,
+    "lon": 77.1753
+  },
+  {
+    "osm_id": "seed/shimla-2",
+    "name": "Wake & Bake Cafe",
+    "category": "cafe",
+    "lat": 31.1045,
+    "lon": 77.1726
+  },
+  {
+    "osm_id": "seed/shimla-3",
+    "name": "Baljees Restaurant",
+    "category": "restaurant",
+    "lat": 31.1038,
+    "lon": 77.1731
+  },
+  {
+    "osm_id": "seed/shimla-4",
+    "name": "Himachali Rasoi",
+    "category": "restaurant",
+    "lat": 31.1042,
+    "lon": 77.1704
+  },
+  {
+    "osm_id": "seed/shimla-5",
+    "name": "Sita Ram & Sons",
+    "category": "fast_food",
+    "lat": 31.1029,
+    "lon": 77.1742
+  },
+  {
+    "osm_id": "seed/nainital-1",
+    "name": "Sakley's Restaurant & Pastry Shop",
+    "category": "restaurant",
+    "lat": 29.3852,
+    "lon": 79.4614
+  },
+  {
+    "osm_id": "seed/nainital-2",
+    "name": "Cafe Chica",
+    "category": "cafe",
+    "lat": 29.3911,
+    "lon": 79.4548
+  },
+  {
+    "osm_id": "seed/nainital-3",
+    "name": "Machan Restaurant",
+    "category": "restaurant",
+    "lat": 29.3812,
+    "lon": 79.4626
+  },
+  {
+    "osm_id": "seed/nainital-4",
+    "name": "Sonam Fast Food",
+    "category": "fast_food",
+    "lat": 29.3916,
+    "lon": 79.4534
+  },
+  {
+    "osm_id": "seed/rishikesh-1",
+    "name": "Chotiwala Restaurant",
+    "category": "restaurant",
+    "lat": 30.1235,
+    "lon": 78.3168
+  },
+  {
+    "osm_id": "seed/rishikesh-2",
+    "name": "Little Buddha Cafe",
+    "category": "cafe",
+    "lat": 30.1292,
+    "lon": 78.3292
+  },
+  {
+    "osm_id": "seed/rishikesh-3",
+    "name": "Freedom Cafe",
+    "category": "cafe",
+    "lat": 30.1298,
+    "lon": 78.3284
+  },
+  {
+    "osm_id": "seed/rishikesh-4",
+    "name": "Madras Cafe Rishikesh",
+    "category": "restaurant",
+    "lat": 30.1051,
+    "lon": 78.2962
+  },
+  {
+    "osm_id": "seed/haridwar-1",
+    "name": "Hoshiyar Puri",
+    "category": "restaurant",
+    "lat": 29.9548,
+    "lon": 78.1695
+  },
+  {
+    "osm_id": "seed/haridwar-2",
+    "name": "Mathura Walo Ki Prachin Dukan",
+    "category": "fast_food",
+    "lat": 29.9562,
+    "lon": 78.1704
+  },
+  {
+    "osm_id": "seed/haridwar-3",
+    "name": "Chotiwala Haridwar",
+    "category": "restaurant",
+    "lat": 29.9502,
+    "lon": 78.1661
+  },
+  {
+    "osm_id": "seed/haridwar-4",
+    "name": "Mansa Devi Base Cafe",
+    "category": "cafe",
+    "lat": 29.9554,
+    "lon": 78.1656
+  }
+]

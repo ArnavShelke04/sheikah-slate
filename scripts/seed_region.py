@@ -16,21 +16,23 @@ import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from shapely.geometry import shape
+from shapely.geometry import box, shape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.api.places import seed_places_from_file  # noqa: E402
 from app.config import DATA_DIR, get_settings  # noqa: E402
 from app.db import get_session_factory, init_db  # noqa: E402
 from app.models import Place  # noqa: E402
 from app.planner.hours import parse_opening_hours  # noqa: E402
 from app.providers import build_providers  # noqa: E402
 from app.providers.base import Poi  # noqa: E402
-from app.risk.districts import DistrictIndex, load_districts, norm_name, store_districts  # noqa: E402
+from app.providers.http import ProviderError  # noqa: E402
+from app.risk.districts import DistrictIndex, load_districts, norm_name  # noqa: E402
 from app.risk.rules import RiskRules, load_rules  # noqa: E402
 
 SEED_DIR = DATA_DIR / "seed"
-SEED_FILE = SEED_DIR / "places_seed.json"
+SEED_FILE = SEED_DIR / "places_2026-12-18.json"
 DEFAULT_HOURS = "09:00-18:00"
 OVERPASS_TILE_GAP_SECONDS = 2.0
 DEDUPE_RADIUS_METERS = 50.0
@@ -71,12 +73,13 @@ def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> flo
 
 
 def build_tiles(
-    index: DistrictIndex, step_deg: float = 1.0
+    index: DistrictIndex, step_deg: float = 0.75
 ) -> list[tuple[float, float, float, float]]:
     """Build bounding-box tiles covering the loaded districts."""
     if step_deg <= 0:
         raise ValueError("step_deg must be positive")
-    bounds = [shape(d.geometry).bounds for d in index.districts]
+    shapes = [shape(d.geometry) for d in index.districts]
+    bounds = [s.bounds for s in shapes]
     min_lon = min(b[0] for b in bounds)
     min_lat = min(b[1] for b in bounds)
     max_lon = max(b[2] for b in bounds)
@@ -89,7 +92,11 @@ def build_tiles(
         lon = min_lon
         while lon < max_lon:
             next_lon = min(lon + step_deg, max_lon)
-            tiles.append((round(lat, 4), round(lon, 4), round(next_lat, 4), round(next_lon, 4)))
+            tile_box = box(lon, lat, next_lon, next_lat)
+            if any(tile_box.intersects(poly) for poly in shapes):
+                tiles.append(
+                    (round(lat, 4), round(lon, 4), round(next_lat, 4), round(next_lon, 4))
+                )
             lon = next_lon
         lat = next_lat
     return tiles
@@ -194,6 +201,40 @@ def process_pois(
     return records
 
 
+async def _fetch_tile_resilient(
+    poi_provider,
+    south: float,
+    west: float,
+    north: float,
+    east: float,
+    sleep_fn: Callable[[float], Awaitable[None]],
+    depth: int = 0,
+) -> list[Poi]:
+    try:
+        return await poi_provider.fetch_bbox(south, west, north, east)
+    except ProviderError as exc:
+        if depth < 1 and (north - south) > 0.35 and (east - west) > 0.35:
+            mid_lat = round((south + north) / 2.0, 4)
+            mid_lon = round((west + east) / 2.0, 4)
+            sub_tiles = [
+                (south, west, mid_lat, mid_lon),
+                (south, mid_lon, mid_lat, east),
+                (mid_lat, west, north, mid_lon),
+                (mid_lat, mid_lon, north, east),
+            ]
+            out: list[Poi] = []
+            for s, w, n, e in sub_tiles:
+                await sleep_fn(OVERPASS_TILE_GAP_SECONDS)
+                out.extend(
+                    await _fetch_tile_resilient(
+                        poi_provider, s, w, n, e, sleep_fn, depth=depth + 1
+                    )
+                )
+            return out
+        print(f"Skipping Overpass tile ({south},{west},{north},{east}): {exc}", file=sys.stderr)
+        return []
+
+
 async def seed_from_overpass(
     poi_provider,
     *,
@@ -211,7 +252,16 @@ async def seed_from_overpass(
     for idx, (south, west, north, east) in enumerate(tiles):
         if idx > 0:
             await sleep_fn(OVERPASS_TILE_GAP_SECONDS)
-        all_pois.extend(await poi_provider.fetch_bbox(south, west, north, east))
+        found = await _fetch_tile_resilient(
+            poi_provider, south, west, north, east, sleep_fn
+        )
+        all_pois.extend(found)
+        if sleep_fn is asyncio.sleep:
+            print(
+                f"[tile {idx + 1}/{len(tiles)}] ({south},{west})->({north},{east}): "
+                f"{len(found)} raw POIs",
+                flush=True,
+            )
     records = process_pois(all_pois, index, rules)
     if weather_provider is not None:
         missing = [r for r in records if r["elevation_m"] is None]
@@ -226,48 +276,7 @@ async def seed_from_overpass(
 
 def seed_into_db(session, path: Path = SEED_FILE) -> int:
     """Load district polygons and seed places from JSON into SQLite idempotently."""
-    index = load_districts()
-    store_districts(session, index)
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(payload, list) or not payload:
-        raise ValueError("seed file must contain a non-empty list")
-
-    existing = session.query(Place).all()
-    added = 0
-    for entry in payload:
-        lat, lon = float(entry["lat"]), float(entry["lon"])
-        matched = next(
-            (
-                p
-                for p in existing
-                if (entry.get("osm_id") and p.osm_id == entry.get("osm_id"))
-                or (
-                    norm_name(p.name) == norm_name(entry["name"])
-                    and _haversine_meters(p.lat, p.lon, lat, lon) <= DEDUPE_RADIUS_METERS
-                )
-            ),
-            None,
-        )
-        if matched is not None:
-            continue
-        place = Place(
-            source=str(entry.get("source", "osm")),
-            osm_id=entry.get("osm_id"),
-            name=str(entry["name"]),
-            category=str(entry.get("category", "attraction")),
-            lat=lat,
-            lon=lon,
-            district_code=str(entry["district_code"]),
-            elevation_m=entry.get("elevation_m"),
-            opening_hours=entry.get("opening_hours") or DEFAULT_HOURS,
-            visit_minutes=int(entry.get("visit_minutes", 60)),
-            base_score=float(entry.get("base_score", 5.0)),
-        )
-        session.add(place)
-        existing.append(place)
-        added += 1
-    session.commit()
-    return added
+    return seed_places_from_file(session, path, dedupe_radius_m=DEDUPE_RADIUS_METERS)
 
 
 async def _run_live(output_path: Path) -> None:

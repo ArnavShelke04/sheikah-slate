@@ -12,6 +12,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.api.auth import (
+    AuthDbSession,
+    OptionalUserDep,
+    authorize_user_list_access,
+    filter_visible_list_ids,
+    record_user_list_owner,
+)
 from app.api.schemas import UserListCreate, UserListItemCreate
 from app.db import get_session_factory
 from app.models import Place, UserList, UserListItem
@@ -52,21 +59,36 @@ class UserListOut(BaseModel):
 
 
 @router.post("", response_model=UserListOut, status_code=status.HTTP_201_CREATED)
-def create_user_list(payload: UserListCreate, session: DbSession) -> UserListOut:
+def create_user_list(
+    payload: UserListCreate,
+    session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
+) -> UserListOut:
     row = UserList(name=payload.name.strip())
     session.add(row)
     session.commit()
     session.refresh(row)
+    record_user_list_owner(auth_session, row.id, current_user)
     return UserListOut(id=row.id, name=row.name, created_at=row.created_at, items=[])
 
 
 @router.get("", response_model=list[UserListOut])
-def list_user_lists(session: DbSession) -> list[UserListOut]:
+def list_user_lists(
+    session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
+) -> list[UserListOut]:
     lists = session.query(UserList).order_by(UserList.id).all()
+    visible_ids = filter_visible_list_ids(
+        auth_session, [ul.id for ul in lists], current_user
+    )
+    lists = [ul for ul in lists if ul.id in visible_ids]
     items = session.query(UserListItem).order_by(UserListItem.id).all()
     by_list: dict[int, list[UserListItemOut]] = {}
     for item in items:
-        by_list.setdefault(item.list_id, []).append(UserListItemOut.model_validate(item))
+        if item.list_id in visible_ids:
+            by_list.setdefault(item.list_id, []).append(UserListItemOut.model_validate(item))
     return [
         UserListOut(
             id=ul.id,
@@ -79,10 +101,16 @@ def list_user_lists(session: DbSession) -> list[UserListOut]:
 
 
 @router.get("/{list_id}", response_model=UserListOut)
-def get_user_list(list_id: int, session: DbSession) -> UserListOut:
+def get_user_list(
+    list_id: int,
+    session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
+) -> UserListOut:
     ul = session.get(UserList, list_id)
     if ul is None:
         raise HTTPException(status_code=404, detail="user list not found")
+    authorize_user_list_access(auth_session, list_id, current_user)
     items = (
         session.query(UserListItem)
         .filter(UserListItem.list_id == list_id)
@@ -106,9 +134,12 @@ def add_user_list_item(
     list_id: int,
     payload: UserListItemCreate,
     session: DbSession,
+    auth_session: AuthDbSession,
+    current_user: OptionalUserDep,
 ) -> UserListItemOut:
     if session.get(UserList, list_id) is None:
         raise HTTPException(status_code=404, detail="user list not found")
+    authorize_user_list_access(auth_session, list_id, current_user)
     if session.get(Place, payload.place_id) is None:
         raise HTTPException(status_code=404, detail="place not found")
     existing = (

@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     app_user_agent: str = "tourism-router/0.1 (set APP_USER_AGENT with a contact email)"
 
     db_path: Path = DATA_DIR / "tourism.db"
+    auth_db_path: Path | None = None
+    require_auth: bool = False
+    session_ttl_hours: int = 168
     alert_poll_seconds: int = 300
     weather_poll_seconds: int = 3600
     poll_on_startup: bool = False
@@ -34,8 +37,12 @@ class Settings(BaseSettings):
     opentripmap_key: str | None = None
     openweather_key: str | None = None
     # Public Overpass mirrors are volatile; keep the instance configurable.
-    overpass_url: str = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
     open_meteo_forecast_days: int = 7
+
+    lunch_restaurant_radius_m: float = 2000.0
+    lunch_restaurant_limit: int = 5
+    lunch_restaurant_timeout_seconds: float = 12.0
 
     freeze_minutes: int = 45
     log_level: str = "INFO"
@@ -43,6 +50,12 @@ class Settings(BaseSettings):
     @property
     def origins(self) -> list[str]:
         return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+
+    @property
+    def resolved_auth_db_path(self) -> Path:
+        if self.auth_db_path is not None:
+            return self.auth_db_path
+        return self.db_path.with_name("auth.db")
 
 
 @lru_cache

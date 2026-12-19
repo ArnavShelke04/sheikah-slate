@@ -134,6 +134,16 @@
   }
 
   function defaultWindow() {
+    if (
+      window.__sheikahTripWindow &&
+      window.__sheikahTripWindow.start_ts &&
+      window.__sheikahTripWindow.end_ts
+    ) {
+      return {
+        valid_from: String(window.__sheikahTripWindow.start_ts).slice(0, 19),
+        valid_to: String(window.__sheikahTripWindow.end_ts).slice(0, 19),
+      };
+    }
     const startInput = document.getElementById("start-ts");
     const endInput = document.getElementById("end-ts");
     if (startInput && startInput.value && endInput && endInput.value) {
@@ -262,6 +272,11 @@
 
   function mount(map) {
     if (!map || !window.L) return;
+    if (state.map && state.map !== map) {
+      state.layer = null;
+      state.legendControl = null;
+      state.demoControl = null;
+    }
     state.map = map;
     addLegend(map);
     refresh();

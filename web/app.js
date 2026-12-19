@@ -15,12 +15,21 @@
     removedIds: new Set(),
     map: null,
     layerGroup: null,
+    pickMode: "none",
+    baseLabel: "",
+    selectedPlaces: [],
+    baseMarker: null,
+    pickMarkers: [],
   };
 
   const $ = (id) => document.getElementById(id);
 
   function setText(element, text) {
     if (element) element.textContent = text == null ? "" : String(text);
+  }
+
+  function escapeText(value) {
+    return String(value == null ? "" : value);
   }
 
   function parseJsonResponse(response) {
@@ -31,6 +40,47 @@
       });
     }
     return response.json();
+  }
+
+  function todayOffset(days) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function initDates() {
+    const start = $("start-date");
+    const end = $("end-date");
+    if (!start.value) start.value = todayOffset(1);
+    if (!end.value) end.value = todayOffset(3);
+    start.min = todayOffset(0);
+    end.min = start.value;
+    start.addEventListener("change", () => {
+      if (end.value < start.value) end.value = start.value;
+      end.min = start.value;
+    });
+  }
+
+  function setLivePill(text, tone) {
+    setText($("live-pill-text"), text);
+    const dot = document.querySelector(".dot");
+    dot.classList.toggle("live", tone === "live");
+    dot.classList.toggle("warn", tone === "warn");
+  }
+
+  function setMapHint(text) {
+    setText($("map-mode-hint"), text);
+  }
+
+  function setPickMode(mode) {
+    state.pickMode = mode;
+    $("pick-hotel-map").classList.toggle("active", mode === "hotel");
+    $("pick-stop-map").classList.toggle("active", mode === "stop");
+    if (mode === "hotel") setMapHint("Click the map to set your hotel/base location.");
+    else if (mode === "stop") setMapHint("Click the map to add a stop. Click “Add from map” again to stop.");
+    else setMapHint("Click “Pick on map” or “Add from map” to use the map.");
+    if (state.map) state.map.getContainer().style.cursor = mode === "none" ? "" : "crosshair";
   }
 
   function initMap() {
@@ -52,25 +102,141 @@
           console.warn("Risk layer could not mount", err);
         }
       }
+      state.map.on("click", onMapClick);
+      syncBaseMarker();
+      renderSelectedPlaces();
     } catch (err) {
       state.map = null;
       $("map-fallback").hidden = false;
     }
   }
 
+  function syncBaseMarker() {
+    if (!state.map || !window.L) return;
+    const lat = Number($("base-lat").value);
+    const lon = Number($("base-lon").value);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const label = state.baseLabel || "Hotel / base";
+    if (state.baseMarker) state.baseMarker.remove();
+    state.baseMarker = window.L.marker([lat, lon], {
+      title: label,
+      icon: window.L.divIcon({
+        className: "",
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+        html: '<span style="display:block;width:18px;height:18px;border-radius:50%;background:#245f52;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35)"></span>',
+      }),
+    }).addTo(state.map).bindPopup(label);
+    setText($("base-picked"), label + ` (${lat.toFixed(4)}, ${lon.toFixed(4)})`);
+  }
+
+  function clearPickMarkers() {
+    state.pickMarkers.forEach((m) => m.remove());
+    state.pickMarkers = [];
+  }
+
+  function renderSelectedPlaces() {
+    const box = $("selected-places");
+    box.replaceChildren();
+    clearPickMarkers();
+    state.selectedPlaces.forEach((place) => {
+      const row = document.createElement("div");
+      row.className = "place-pill";
+      const left = document.createElement("div");
+      const name = document.createElement("div");
+      name.className = "place-pill-name";
+      name.textContent = place.name;
+      const meta = document.createElement("div");
+      meta.className = "place-pill-meta";
+      meta.textContent = `${place.sourceLabel || "Custom stop"} · ${Number(place.lat).toFixed(4)}, ${Number(place.lon).toFixed(4)}`;
+      left.appendChild(name);
+      left.appendChild(meta);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Remove";
+      remove.addEventListener("click", () => {
+        state.selectedPlaces = state.selectedPlaces.filter((p) => p.id !== place.id);
+        renderSelectedPlaces();
+      });
+      row.appendChild(left);
+      row.appendChild(remove);
+      box.appendChild(row);
+
+      if (state.map && window.L) {
+        const marker = window.L.marker([place.lat, place.lon], {
+          title: place.name,
+          icon: window.L.divIcon({
+            className: "",
+            iconSize: [14, 14],
+            iconAnchor: [7, 7],
+            html: '<span style="display:block;width:14px;height:14px;border-radius:50%;background:#d97745;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)"></span>',
+          }),
+        }).addTo(state.map).bindPopup(place.name);
+        state.pickMarkers.push(marker);
+      }
+    });
+  }
+
+  async function createCustomPlace(name, lat, lon) {
+    const response = await fetch("/places/custom", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, lat, lon, category: "attraction", visit_minutes: 60 }),
+    });
+    return parseJsonResponse(response);
+  }
+
+  async function onMapClick(event) {
+    if (state.pickMode === "none") return;
+    const lat = Number(event.latlng.lat);
+    const lon = Number(event.latlng.lng);
+    if (state.pickMode === "hotel") {
+      state.baseLabel = `Pinned hotel (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+      $("base-lat").value = lat.toFixed(4);
+      $("base-lon").value = lon.toFixed(4);
+      $("base-search").value = state.baseLabel;
+      syncBaseMarker();
+      setPickMode("none");
+      return;
+    }
+    if (state.pickMode === "stop") {
+      const name = `Map stop (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+      try {
+        const place = await createCustomPlace(name, lat, lon);
+        addSelectedPlace({ ...place, sourceLabel: "Map pin" });
+        setText($("form-status"), `Added stop: ${place.name}`);
+      } catch (err) {
+        setText($("form-status"), `Could not add map stop: ${err.message}`);
+      }
+    }
+  }
+
+  function addSelectedPlace(place) {
+    const id = Number(place.id);
+    if (state.selectedPlaces.some((p) => Number(p.id) === id)) return;
+    state.selectedPlaces.push({
+      id,
+      name: place.name,
+      lat: Number(place.lat),
+      lon: Number(place.lon),
+      sourceLabel: place.sourceLabel || (place.source === "user" ? "Custom" : "Place"),
+    });
+    renderSelectedPlaces();
+  }
+
   function dayColor(index) {
-    return ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6"][index % 5];
+    return ["#2a7a66", "#d97745", "#4f7ea8", "#8a6a9a", "#6b8f4a"][index % 5];
   }
 
   function markerIcon(status, number) {
-    const colors = { open: "#22c55e", caution: "#f59e0b", blocked: "#ef4444" };
-    const color = colors[status] || "#38bdf8";
-    const html = `<span style="display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:${color};color:#06111d;font:700 12px system-ui;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)">${Number(number)}</span>`;
-    return window.L.divIcon({ html, className: "", iconSize: [26, 26], iconAnchor: [13, 13] });
+    const colors = { open: "#1f8f5f", caution: "#d89a1d", blocked: "#d45454" };
+    const color = colors[status] || "#2a7a66";
+    const html = `<span style="display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:${color};color:#fff;font:700 12px 'DM Sans',system-ui;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">${Number(number)}</span>`;
+    return window.L.divIcon({ html, className: "", iconSize: [28, 28], iconAnchor: [14, 14] });
   }
 
   function renderMap(plan) {
-    if (!state.map || !wpLayer()) return;
+    if (!state.map || !state.layerGroup) return;
     const group = state.layerGroup;
     group.clearLayers();
     const bounds = [];
@@ -110,13 +276,11 @@
     });
     bounds.push([plan.base_lat, plan.base_lon]);
     try {
-      state.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 13 });
+      state.map.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 });
     } catch (err) {
       console.warn("fitBounds failed", err);
     }
   }
-
-  function wpLayer() { return Boolean(state.layerGroup); }
 
   function makeChip(status) {
     const chip = document.createElement("span");
@@ -130,7 +294,6 @@
     if (!value) return "";
     return String(value).replace("T", " ").slice(0, 16);
   }
-
   function renderItinerary(plan) {
     const list = $("itinerary-list");
     const summary = $("plan-summary");
@@ -139,8 +302,10 @@
     summary.replaceChildren();
     notIncluded.replaceChildren();
 
+    const mode = (plan.transport_mode || "car").toLowerCase();
+    const modeLabel = { car: "Car", van: "Van", bus: "Bus", bike: "Bike", scooter: "Scooter" }[mode] || mode;
     const summaryLine = document.createElement("div");
-    summaryLine.textContent = `Trip #${plan.id} · version ${plan.version} · ${plan.pace} pace · ${plan.routing_estimated ? "estimated routing" : plan.routing_provider}`;
+    summaryLine.textContent = `Trip #${plan.id} · v${plan.version} · ${modeLabel} · ${plan.pace} pace · ${plan.routing_estimated ? "estimated travel times" : "live routing"}`;
     summary.appendChild(summaryLine);
 
     const grouped = new Map();
@@ -252,6 +417,7 @@
     banner.hidden = false;
     banner.classList.toggle("danger", Boolean(danger));
     banner.textContent = message || "Plan updated";
+    setLivePill(danger ? "Attention" : "Updated", danger ? "warn" : "live");
   }
 
   function clearBanner() {
@@ -369,6 +535,7 @@
     source.onopen = () => {
       if (state.eventSource !== source) return;
       stopPolling();
+      setLivePill("Live updates on", "live");
     };
     source.addEventListener("plan_updated", (event) => {
       if (state.eventSource !== source) return;
@@ -444,13 +611,12 @@
     $("history-toggle").setAttribute("aria-expanded", String(open));
     if (open && state.plan) loadHistory(state.plan.id);
   }
-
   function isoLocal(value) {
     if (!value) return "";
     return value.length === 16 ? `${value}:00` : value;
   }
 
-  async function runSearch(query) {
+  async function runHotelSearch(query) {
     const list = $("geocode-results");
     list.replaceChildren();
     if (!query || query.trim().length < 2) return;
@@ -462,7 +628,7 @@
     } catch (err) {
       return;
     }
-    results.slice(0, 5).forEach((result) => {
+    results.slice(0, 6).forEach((result) => {
       const li = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
@@ -471,12 +637,58 @@
       button.addEventListener("click", () => {
         $("base-lat").value = Number(result.lat).toFixed(4);
         $("base-lon").value = Number(result.lon).toFixed(4);
+        state.baseLabel = result.name;
         $("base-search").value = result.name;
+        syncBaseMarker();
         list.replaceChildren();
+        if (state.map) state.map.setView([Number(result.lat), Number(result.lon)], 12);
       });
       li.appendChild(button);
       list.appendChild(li);
     });
+  }
+
+  async function runPlaceSearch(query) {
+    const list = $("place-results");
+    list.replaceChildren();
+    if (!query || query.trim().length < 2) return;
+    let results = [];
+    try {
+      const response = await fetch(`/geocode?q=${encodeURIComponent(query.trim())}`);
+      const doc = await parseJsonResponse(response);
+      results = Array.isArray(doc) ? doc : (doc.results || []);
+    } catch (err) {
+      return;
+    }
+    results.slice(0, 6).forEach((result) => {
+      const li = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "option");
+      button.textContent = `${result.name}${result.admin1 ? " · " + result.admin1 : ""}`;
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          const place = await createCustomPlace(result.name, Number(result.lat), Number(result.lon));
+          addSelectedPlace({ ...place, sourceLabel: "Search" });
+          $("place-search").value = "";
+          list.replaceChildren();
+          setText($("form-status"), `Added stop: ${place.name}`);
+          if (state.map) state.map.panTo([Number(result.lat), Number(result.lon)]);
+        } catch (err) {
+          setText($("form-status"), `Could not add stop: ${err.message}`);
+        } finally {
+          button.disabled = false;
+        }
+      });
+      li.appendChild(button);
+      list.appendChild(li);
+    });
+  }
+
+  function selectedTransportMode() {
+    const checked = document.querySelector('input[name="transport-mode"]:checked');
+    return checked ? checked.value : "car";
   }
 
   async function submitTrip(event) {
@@ -485,18 +697,34 @@
     const status = $("form-status");
     button.disabled = true;
     setText(status, "Planning your trip…");
+    setLivePill("Planning…", "live");
     const interests = Array.from(document.querySelectorAll('input[name="interest"]:checked')).map((el) => el.value);
+    const dailyStart = $("daily-start").value || "09:00";
+    const dailyEnd = $("daily-end").value || "19:00";
+    const startDate = $("start-date").value;
+    const endDate = $("end-date").value;
+    if (!startDate || !endDate) {
+      setText(status, "Pick a start and end date.");
+      button.disabled = false;
+      return;
+    }
+    if (endDate < startDate) {
+      setText(status, "End date must be on or after start date.");
+      button.disabled = false;
+      return;
+    }
     const payload = {
       base_lat: Number($("base-lat").value),
       base_lon: Number($("base-lon").value),
-      start_ts: isoLocal($("start-ts").value),
-      end_ts: isoLocal($("end-ts").value),
+      start_ts: isoLocal(`${startDate}T${dailyStart}`),
+      end_ts: isoLocal(`${endDate}T${dailyEnd}`),
       interests,
       pace: $("pace").value,
-      must_visit_ids: [],
+      must_visit_ids: state.selectedPlaces.map((p) => Number(p.id)),
       max_daily_drive_seconds: Math.round(Number($("max-drive").value) * 60),
-      daily_start: $("daily-start").value || "09:00",
-      daily_end: $("daily-end").value || "19:00",
+      daily_start: dailyStart,
+      daily_end: dailyEnd,
+      transport_mode: selectedTransportMode(),
     };
     try {
       const response = await fetch("/itineraries", {
@@ -512,26 +740,40 @@
       state.removedIds = new Set();
       applyFetchedPlan(plan, { clearHighlights: true });
       setText(status, `Plan ready · ${plan.stops.length} stops`);
+      setLivePill("Plan ready", "live");
       openStream(plan.id);
       await loadHistory(plan.id);
     } catch (err) {
       setText(status, `Could not plan trip: ${err.message}`);
+      setLivePill("Needs attention", "warn");
     } finally {
       button.disabled = false;
     }
   }
 
   function init() {
+    initDates();
     initMap();
-    const search = $("base-search");
-    let timer = null;
-    search.addEventListener("input", () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => runSearch(search.value), 250);
+    const hotelSearch = $("base-search");
+    let hotelTimer = null;
+    hotelSearch.addEventListener("input", () => {
+      clearTimeout(hotelTimer);
+      hotelTimer = setTimeout(() => runHotelSearch(hotelSearch.value), 250);
     });
+    const placeSearch = $("place-search");
+    let placeTimer = null;
+    placeSearch.addEventListener("input", () => {
+      clearTimeout(placeTimer);
+      placeTimer = setTimeout(() => runPlaceSearch(placeSearch.value), 250);
+    });
+    $("pick-hotel-map").addEventListener("click", () => setPickMode(state.pickMode === "hotel" ? "none" : "hotel"));
+    $("pick-stop-map").addEventListener("click", () => setPickMode(state.pickMode === "stop" ? "none" : "stop"));
     $("trip-form").addEventListener("submit", submitTrip);
     $("history-toggle").addEventListener("click", () => setHistoryOpen($("history-drawer").hidden));
     $("history-close").addEventListener("click", () => setHistoryOpen(false));
+    state.baseLabel = "Default base: Dehradun";
+    syncBaseMarker();
+    setPickMode("none");
     window.SheikahUI = {
       state,
       pollOnce,

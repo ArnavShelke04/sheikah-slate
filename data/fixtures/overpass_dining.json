@@ -1,0 +1,109 @@
+{
+  "version": 0.6,
+  "generator": "sheikah-slate offline dining fixture",
+  "elements": [
+    {
+      "type": "node",
+      "id": 910001001,
+      "lat": 30.3241,
+      "lon": 78.0419,
+      "tags": {
+        "name": "Kalsang Friends Corner",
+        "amenity": "restaurant",
+        "cuisine": "tibetan;chinese"
+      }
+    },
+    {
+      "type": "node",
+      "id": 910001002,
+      "lat": 30.3228,
+      "lon": 78.0405,
+      "tags": {
+        "name": "Elloras Melting Moments",
+        "amenity": "cafe"
+      }
+    },
+    {
+      "type": "node",
+      "id": 910001003,
+      "lat": 30.3156,
+      "lon": 78.0318,
+      "tags": {
+        "name": "Kumar Vegetarian",
+        "amenity": "restaurant",
+        "cuisine": "indian"
+      }
+    },
+    {
+      "type": "node",
+      "id": 910001004,
+      "lat": 30.3018,
+      "lon": 78.0309,
+      "tags": {
+        "name": "Clock Tower Chaat House",
+        "amenity": "fast_food"
+      }
+    },
+    {
+      "type": "node",
+      "id": 910001005,
+      "lat": 30.2988,
+      "lon": 78.0314,
+      "tags": {
+        "name": "Doon Spice Kitchen",
+        "amenity": "restaurant",
+        "cuisine": "north_indian"
+      }
+    },
+    {
+      "type": "node",
+      "id": 910001006,
+      "lat": 30.4568,
+      "lon": 78.0706,
+      "tags": {
+        "name": "Kalsang Mussoorie",
+        "amenity": "restaurant"
+      }
+    },
+    {
+      "type": "node",
+      "id": 910001007,
+      "lat": 30.4573,
+      "lon": 78.0672,
+      "tags": {
+        "name": "Chick Chocolate",
+        "amenity": "cafe"
+      }
+    },
+    {
+      "type": "node",
+      "id": 910001008,
+      "lat": 30.4712,
+      "lon": 78.0958,
+      "tags": {
+        "name": "Char Dukan Cafe",
+        "amenity": "cafe"
+      }
+    },
+    {
+      "type": "node",
+      "id": 910001009,
+      "lat": 30.4611,
+      "lon": 78.0631,
+      "tags": {
+        "name": "Lovely Omelette Centre",
+        "amenity": "fast_food"
+      }
+    },
+    {
+      "type": "node",
+      "id": 910001010,
+      "lat": 30.1292,
+      "lon": 78.3292,
+      "tags": {
+        "name": "Little Buddha Cafe",
+        "amenity": "cafe"
+      }
+    }
+  ]
+}

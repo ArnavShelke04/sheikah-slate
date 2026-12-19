@@ -35,6 +35,8 @@ if command -v aws >/dev/null 2>&1; then
   fi
 fi
 
+# .env.example defaults ROUTING_PROVIDER=valhalla for the deployed stack;
+# use ROUTING_PROVIDER=estimated only for a local dev fallback without tiles.
 if [ ! -f .env ]; then
   cp .env.example .env
   chmod 600 .env

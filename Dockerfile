@@ -13,6 +13,7 @@ RUN uv sync --frozen --no-dev
 
 COPY app ./app
 COPY data ./data
+COPY scripts ./scripts
 COPY web ./web
 
 EXPOSE 8000
