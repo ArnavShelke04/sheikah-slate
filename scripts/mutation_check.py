@@ -697,6 +697,48 @@ MUTANTS: list[Mutant] = [
         test_target="tests/test_replanner_worker_b.py",
     ),
 
+    Mutant(
+        name="optimizer:lunch_break_not_added",
+        rel_path="app/planner/optimizer.py",
+        old="        time_dim.SetBreakIntervalsOfVehicle([lunch_break], d, node_visit_transits)",
+        new="        pass",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="optimizer:lunch_break_zero_length",
+        rel_path="app/planner/optimizer.py",
+        old="        lunch_len = int((day.lunch_end - day.lunch_start).total_seconds())",
+        new="        lunch_len = 0",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="optimizer:day_cost_step_ignored",
+        rel_path="app/planner/optimizer.py",
+        old="    return 1.0 + max(0.0, float(step)) * day_index",
+        new="    return 1.0",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="optimizer:day_cost_step_reversed",
+        rel_path="app/planner/optimizer.py",
+        old="    return 1.0 + max(0.0, float(step)) * day_index",
+        new="    return 1.0 + max(0.0, float(step)) * (2 - day_index)",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="service:candidate_bound_cap_ignored",
+        rel_path="app/planner/service.py",
+        old="        bound = min(bound, float(cap_minutes) * 60.0)",
+        new="        bound = bound",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
+    Mutant(
+        name="service:candidate_bound_full_daily_drive",
+        rel_path="app/planner/service.py",
+        old="    bound = request.max_daily_drive_seconds / 2.0",
+        new="    bound = float(request.max_daily_drive_seconds)",
+        test_target="tests/test_day_balance_lunch_break.py",
+    ),
 ]
 
 

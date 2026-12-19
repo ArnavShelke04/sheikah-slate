@@ -39,3 +39,10 @@ lunch:
 daily_window:
   start: "09:00"
   end: "19:00"
+planning:
+  # Driving on day N costs (1 + step * N) times the base cost, so ties are broken
+  # toward filling earlier days and leaving later days freer.
+  day_cost_step: 0.15
+  # Candidates must be within this one-way drive (also capped at half the daily drive
+  # budget) so the 50-place pool is not filled with distant high-score places.
+  candidate_max_one_way_minutes: 120

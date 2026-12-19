@@ -206,6 +206,20 @@ async def _route(provider: RoutingProvider, points, avoid, mode):
         return await provider.route(points, avoid)
 
 
+def _candidate_drive_bound(request: PlanRequest, time_rules: dict) -> float:
+    """One-way drive bound for candidates.
+
+    A day trip must come back to base, so a place further than half the daily drive
+    budget can never be visited. The YAML cap keeps the top-50 pool near the base
+    instead of letting distant high-score places crowd out close ones.
+    """
+    cap_minutes = (time_rules.get("planning") or {}).get("candidate_max_one_way_minutes")
+    bound = request.max_daily_drive_seconds / 2.0
+    if cap_minutes is not None:
+        bound = min(bound, float(cap_minutes) * 60.0)
+    return bound
+
+
 async def create_plan_bundle(
     session: Session,
     request: PlanRequest,
@@ -253,7 +267,7 @@ async def create_plan_bundle(
     candidates = select_candidates(
         places,
         drive_seconds=drive_seconds,
-        max_drive_seconds=request.max_daily_drive_seconds,
+        max_drive_seconds=_candidate_drive_bound(request, time_rules),
         eval_times=eval_times,
         hazards=hazards,
         rules=rules,
